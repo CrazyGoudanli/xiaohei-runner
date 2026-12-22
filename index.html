@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>小黑环游记：公路狂飙 — 3D 跑酷</title>
+  <meta name="description" content="和性格豪迈的旅人小黑一起踏上公路狂飙之旅！吃可乐汉堡鸡翅续命，跨上摩托与跑车无敌冲锋，躲避拦路恶犬、坏猫咪与路面坑洼。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23171A21'/><rect x='5' y='5' width='54' height='54' rx='10' fill='none' stroke='%23FFB800' stroke-width='4'/><text x='32' y='43' font-size='28' text-anchor='middle' fill='%23FFB800' font-family='sans-serif' font-weight='900'>黑</text></svg>" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas" aria-label="小黑环游记 3D 跑酷游戏画面"></canvas>
+
+    <!-- Speed lines overlay active during vehicle turbo dash -->
+    <div id="speed-lines" class="speed-lines hidden" aria-hidden="true"></div>
+    <!-- Hit flash vignette when hitting dog/cat/pothole -->
+    <div id="damage-flash" class="damage-flash" aria-hidden="true"></div>
+
+    <!-- Top Gameplay HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="route-sign">
+          <span class="route-code" id="biome-code">G66</span>
+          <div class="route-detail">
+            <span class="route-name" id="biome-name">椰风海岸公路</span>
+            <div class="odometer-row">
+              <span class="odometer-val" id="distance-val">0</span>
+              <span class="odometer-unit">m</span>
+              <span class="speed-chip" id="speed-val">72 km/h</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="timer-plate" id="timer-plate">
+          <div class="timer-top">
+            <span class="timer-label">剩余旅途时间</span>
+            <span class="timer-num" id="timer-val">45.0s</span>
+          </div>
+          <div class="timer-track">
+            <div class="timer-fill" id="timer-fill"></div>
+          </div>
+          <div id="time-deltas" class="time-deltas"></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="record-plate">
+          <span class="record-caption">最远纪录</span>
+          <span class="record-num" id="best-val">0 m</span>
+        </div>
+        <div id="combo-chip" class="combo-chip hidden">连吃 x2</div>
+        <button id="mute-btn" class="icon-btn" type="button" title="开关音效" aria-label="开关音效">🔊</button>
+      </div>
+    </header>
+
+    <!-- Center action feedback callout -->
+    <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+
+    <!-- Bottom Vehicle Invincible Dash Gauge -->
+    <div id="vehicle-hud" class="vehicle-hud hidden">
+      <div class="vehicle-hud-top">
+        <span id="vehicle-title">🏍️ 豪迈铁骑 · 无敌冲刺中</span>
+        <span id="vehicle-time">6.0s</span>
+      </div>
+      <div class="vehicle-bar-track">
+        <div id="vehicle-bar-fill" class="vehicle-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Mobile quick touch hint (fades automatically after start) -->
+    <div id="touch-hint" class="touch-hint hidden">左右滑动变道 · 上滑跳跃 · 下滑俯冲翻滚</div>
+
+    <!-- Loading Screen -->
+    <section id="loading-screen" class="overlay-screen">
+      <div class="road-card loading-card">
+        <div class="shield-badge">G66 · 旅途整备中</div>
+        <h1 class="hero-title">小黑环游记</h1>
+        <p class="loading-status" id="loading-text">正在装载小黑与开源 3D 场景模型 (0/21)…</p>
+        <div class="loading-track">
+          <div class="loading-fill" id="loading-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Title / Start Screen (Transparent over live 3D Xiaohei & Cruiser Motorcycle) -->
+    <section id="start-screen" class="overlay-screen start-layout hidden">
+      <div class="start-header">
+        <div class="shield-badge">HIGHWAY 66 · 限时无尽跑酷</div>
+        <h1 class="hero-title">小黑环游记<span>公路狂飙</span></h1>
+        <p class="hero-desc">豪迈旅人小黑说走就走！在倒计时耗尽前一路狂奔，吃美食续时间、跨上摩托跑车无敌冲刺！</p>
+      </div>
+
+      <div class="start-bottom-panel">
+        <div class="rules-strip">
+          <div class="rule-item rule-food">
+            <strong>🍔 美食续命</strong>
+            <span>可乐 / 鸡翅 / 汉堡补时间，触发欢呼动作</span>
+          </div>
+          <div class="rule-item rule-ride">
+            <strong>🏍️ 载具无敌</strong>
+            <span>摩托 / 跑车回时间，极速撞飞一切路障</span>
+          </div>
+          <div class="rule-item rule-hazard">
+            <strong>🐕 小心路况</strong>
+            <span>撞上恶犬、坏猫或坑洼会扣时并踉跄险摔</span>
+          </div>
+        </div>
+
+        <div class="start-actions">
+          <button id="start-btn" class="primary-cta" type="button">点火出发</button>
+          <p class="controls-note">电脑：<b>A/D</b> 或 <b>←/→</b> 变道 · <b>W/↑/空格</b> 跳跃 · <b>S/↓</b> 翻滚 ｜ 手机：<b>上下左右滑屏</b></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Screen -->
+    <section id="gameover-screen" class="overlay-screen hidden">
+      <div class="road-card gameover-card">
+        <div class="gameover-header">
+          <span class="shield-badge" id="gameover-badge">时间耗尽 · 旅途打卡</span>
+          <span id="new-record-tag" class="new-record-tag hidden">新纪录！</span>
+        </div>
+        <h2 class="gameover-title">本趟狂飙里程</h2>
+        <div class="final-distance-row">
+          <span id="final-distance" class="final-distance">0</span>
+          <span class="final-unit">米</span>
+        </div>
+
+        <dl class="stats-grid">
+          <div class="stat-box">
+            <dt>抵达路段</dt>
+            <dd id="stat-biome">椰风海岸</dd>
+          </div>
+          <div class="stat-box">
+            <dt>狂炫美食</dt>
+            <dd id="stat-food">0 份</dd>
+          </div>
+          <div class="stat-box">
+            <dt>驾驭载具</dt>
+            <dd id="stat-vehicle">0 次</dd>
+          </div>
+          <div class="stat-box">
+            <dt>踩坑撞宠</dt>
+            <dd id="stat-hits">0 次</dd>
+          </div>
+        </dl>
+
+        <div class="gameover-actions">
+          <button id="restart-btn" class="primary-cta" type="button">再飙一趟</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
