@@ -9,7 +9,12 @@ import { createVfxSystem } from "./src/vfx.js";
 import { MusicSequencer } from "./src/music.js";
 import { SfxEngine } from "./src/sfx.js";
 import { ui } from "./src/ui.js";
-import { Director, LANES, COYOTE_TIME_WINDOW } from "./src/director.js";
+import {
+  Director,
+  LANES,
+  COYOTE_TIME_WINDOW,
+  computeTimeDrainRate,
+} from "./src/director.js";
 import { CameraRig } from "./src/camera_rig.js";
 
 // ============================================================================
@@ -361,6 +366,8 @@ const state = {
   maxRunSpeed: MAX_RUN_SPEED,
   distance: 0,
   timeRemaining: INITIAL_TIME,
+  drainRate: 1.0,
+  difficultyLevel: 1,
   biomeIndex: 0,
   combo: 0,
   comboTimer: 0,
@@ -539,6 +546,8 @@ function startGame() {
   state.speed = BASE_SPEED;
   state.distance = 0;
   state.timeRemaining = INITIAL_TIME;
+  state.drainRate = 1.0;
+  state.difficultyLevel = 1;
   state.biomeIndex = 0;
   state.combo = 0;
   state.comboTimer = 0;
@@ -708,9 +717,18 @@ window.addEventListener("resize", () => {
 // ============================================================================
 let titleClock = 0;
 
+const timerDrainLabelEl = document.getElementById("timer-drain-label");
+
 function syncHud() {
   const curBiome = BIOME_THEMES[state.biomeIndex % BIOME_THEMES.length];
   const isCar = state.vehicleType === "car";
+  if (timerDrainLabelEl) {
+    const r = state.drainRate || 1.0;
+    timerDrainLabelEl.textContent =
+      r >= 1.15 ? `旅途余时 · 消耗 ${r.toFixed(1)}×` : `旅途余时 ${r.toFixed(1)}×`;
+    timerDrainLabelEl.style.color =
+      r >= 1.85 ? "#ff4d79" : r >= 1.3 ? "#ffb800" : "";
+  }
   ui.updateHud({
     biomeCode: curBiome.code,
     biomeName: curBiome.name,
@@ -792,7 +810,18 @@ function updateSimulation(rawDt) {
   const dz = state.speed * dt;
   state.distance += dz;
 
-  state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+  // Escalating time drain rate & difficulty tiers as distance increases!
+  state.drainRate = computeTimeDrainRate(state.distance);
+  const nextDiffLevel = 1 + Math.floor(state.distance / 250);
+  if (nextDiffLevel > state.difficultyLevel) {
+    state.difficultyLevel = nextDiffLevel;
+    ui.showToast(
+      `🔥 难度升级 Lv.${state.difficultyLevel} · 时间消耗 ${state.drainRate.toFixed(1)}× · 怪物群激增！`,
+      "hit"
+    );
+  }
+
+  state.timeRemaining = Math.max(0, state.timeRemaining - dt * state.drainRate);
   if (state.timeRemaining <= 10.0 && state.timeRemaining > 0) {
     if (state.vehicleType === "none") music.setMode("urgent");
     const secInt = Math.ceil(state.timeRemaining);
@@ -946,6 +975,7 @@ function updateSimulation(rawDt) {
       lane: state.lane,
       targetX,
       speed: state.speed,
+      distance: state.distance,
       isGrounded: state.isGrounded,
       isSliding: state.isSliding,
       slideTimer: state.slideTimer,
@@ -1135,6 +1165,12 @@ window.render_game_to_text = () =>
     speed: Number(state.speed.toFixed(2)),
     distanceMeters: Math.floor(state.distance),
     timeRemaining: Number(state.timeRemaining.toFixed(2)),
+    drainRate: Number((state.drainRate || 1).toFixed(2)),
+    difficultyLevel: state.difficultyLevel,
+    activeMonsters: director.entities.filter(
+      (e) => e.category === "hazard" && (e.subType === "dog" || e.subType === "cat")
+    ).length,
+    totalHazards: director.entities.filter((e) => e.category === "hazard").length,
     biome: BIOME_THEMES[state.biomeIndex % BIOME_THEMES.length].name,
     vehicleType: state.vehicleType,
     vehicleTimer: Number(state.vehicleTimer.toFixed(2)),

@@ -150,6 +150,21 @@ export const HAZARD_SPECS = Object.freeze({
 // Input Buffering Controller (0.14s Pre-Landing Jump / Lane / Slide Buffer)
 // ============================================================================
 
+export function computeDifficultyProgress(distance = 0) {
+  const d = Math.max(0, Number(distance) || 0);
+  return Math.max(0, Math.min(1, d / 1200));
+}
+
+export function computeTimeDrainRate(distance = 0) {
+  const d = Math.max(0, Number(distance) || 0);
+  return Number((1.0 + Math.min(2.0, Math.pow(d / 420, 1.06) * 0.52)).toFixed(3));
+}
+
+export function computeHitPenalty(basePenalty = 6.0, distance = 0) {
+  const diff = computeDifficultyProgress(distance);
+  return Number((basePenalty * (1.0 + diff * 0.75)).toFixed(1));
+}
+
 export class InputBuffer {
   /**
    * @param {object} [options]
@@ -924,6 +939,7 @@ export class Director {
     this.nextWaveZ = opts.initialWaveZ ?? -24;
     this.waveCounter = 0;
     this.nearMissCount = 0;
+    this.currentDistance = 0;
     this._entityUid = 1;
   }
 
@@ -973,9 +989,19 @@ export class Director {
     this.nextWaveZ = initialWaveZ;
     this.waveCounter = 0;
     this.nearMissCount = 0;
+    this.currentDistance = Math.max(0, playerContext.distance ?? 0);
     for (let i = 0; i < prewarmWaves; i++) {
       this.spawnNextWave(playerContext);
     }
+  }
+
+  _pickMonsterWeighted(diff) {
+    // As distance increases, living monsters (fierce dogs & agile street cats) dominate the road!
+    const monsterProb = 0.44 + diff * 0.40; // 44% at 0m -> 84% at 1200m+
+    if (this._rand() < monsterProb) {
+      return this._rand() < 0.58 ? "dog" : "cat";
+    }
+    return this._pick(["pothole", "barrier", "high_barrier"]);
   }
 
   // --------------------------------------------------------------------------
@@ -1235,6 +1261,11 @@ export class Director {
     const w = this.waveCounter;
     const z = this.nextWaveZ;
     const speed = playerContext.speed ?? this.baseSpeed;
+    // Estimate world distance at this wave's Z depth so pre-spawned downrange waves scale smoothly too
+    const baseDist = Math.max(0, playerContext.distance ?? this.currentDistance ?? 0);
+    const waveDist = baseDist + Math.max(0, -z * 0.65);
+    const diff = computeDifficultyProgress(waveDist);
+
     const isRiding =
       Boolean(playerContext.vehicleType && playerContext.vehicleType !== "none") ||
       Boolean(playerContext.isRidingVehicle);
@@ -1251,113 +1282,178 @@ export class Director {
       const vehKind = this._rand() < 0.56 ? "motorcycle" : "car";
       this.createVehiclePickup(vehKind, safeLane, z - 0.8);
 
-      // Flank with two varied stereo hazards
-      const h1 = this._pick(["high_barrier", "barrier", "pothole"]);
-      const h2 = this._pick(["dog", "pothole", "high_barrier"]);
+      const h1 = diff > 0.25 ? "dog" : this._pick(["high_barrier", "barrier", "pothole"]);
+      const h2 = this._pickMonsterWeighted(diff);
       this.createHazardEntity(h1, laneB, z);
-      if (w > 2) this.createHazardEntity(h2, laneC, z);
+      if (w > 2 || diff > 0.2) {
+        this.createHazardEntity(h2 === "cat" ? "dog" : h2, laneC, z);
+      }
 
-      // Immediately lay down a dual-lane carnival feast belt downrange for the freshly mounted ride!
       const pair = safeLane === 2 ? [1, 2] : [safeLane, safeLane + 1];
       this.spawnDualFeastBelt(z - 8.5, pair, 4, 2.5);
       extraSpan = 10.5;
     }
-    // 2. Active Vehicle Carnival Mode: Dual-lane feast ribbon + satisfying smash pins!
+    // 2. Active Vehicle Carnival Mode: Dual-lane feast ribbon + monster packs to smash!
     else if (isRiding) {
       const pair = this._rand() < 0.5 ? [0, 1] : [1, 2];
       this.spawnDualFeastBelt(z + 2.0, pair, 4, 2.4);
-      // Place smashable obstacles right down the feast lanes for crunchy Hit-Stop combos!
-      this.createHazardEntity(this._pick(["barrier", "high_barrier", "dog"]), pair[0], z - 2.5);
-      this.createHazardEntity(this._pick(["barrier", "cat", "pothole"]), lanes[2], z - 1.0, {
+      this.createHazardEntity(this._pick(["dog", "high_barrier", "barrier"]), pair[0], z - 2.2);
+      this.createHazardEntity(this._pick(["dog", "cat", "pothole"]), lanes[2], z - 1.0, {
         patrolToLane: pair[1],
       });
+      if (diff > 0.35) {
+        this.createHazardEntity("dog", pair[1], z - 6.2);
+      }
       extraSpan = 4.5;
     }
-    // 3. Archetype A: Overhead Gantry Slide Gauntlet ("限高滑铲门")
+    // 3. Archetype A: Overhead Gantry Slide Gauntlet ("限高滑铲门" + Monster Flankers)
     else if (w % 4 === 2) {
-      // Primary action lane: high_barrier with an enticing food trail right underneath the beam!
       this.createHazardEntity("high_barrier", laneB, z);
       const slideTreat = w % 3 === 0 ? "burger" : "wing";
       this.createFoodEntity(slideTreat, laneB, z + 2.4, 0.44);
       this.createFoodEntity("burger", laneB, z, 0.44);
       this.createFoodEntity(slideTreat, laneB, z - 2.4, 0.44);
 
-      // Secondary lane: jumpable contrast hazard (pothole or barrier) with optional rainbow arc
-      const secondKind = this._rand() < 0.55 ? "pothole" : "barrier";
+      // As distance grows, flank the slide gate with fierce dogs instead of passive barriers!
+      const secondKind = diff > 0.28 && this._rand() < 0.72 ? "dog" : this._rand() < 0.55 ? "pothole" : "barrier";
+      const thirdLaneSwarm = diff > 0.48 && this._rand() < diff * 0.78;
       const planned = [
         { lane: laneB, z, subType: "high_barrier" },
         { lane: laneC, z, subType: secondKind },
       ];
+      if (thirdLaneSwarm) {
+        // 3-lane high-difficulty gauntlet: safeLane gets a jumpable dog or pothole (100% solvable via jump or slide!)
+        planned.push({ lane: safeLane, z: z - 0.6, subType: "dog" });
+      }
+
       if (validateWaveSolvability(planned).solvable) {
         this.createHazardEntity(secondKind, laneC, z);
-        if (this._rand() < 0.55) {
+        if ((secondKind === "pothole" || secondKind === "barrier" || secondKind === "dog") && this._rand() < 0.55) {
           this.spawnParabolicFoodArc("cola", laneC, z);
         }
+        if (thirdLaneSwarm) {
+          this.createHazardEntity("dog", safeLane, z - 0.6);
+          this.spawnParabolicFoodArc("wing", safeLane, z - 0.6);
+        } else {
+          this.createFoodEntity("cola", safeLane, z, 0.48);
+        }
+      } else {
+        this.createFoodEntity("cola", safeLane, z, 0.48);
       }
-      // Safe lane always remains 100% open with a guiding cola snack
-      this.createFoodEntity("cola", safeLane, z, 0.48);
     }
     // 4. Archetype B: Jump-into-Slide Combo Wave ("彩虹飞跃接滑铲连招")
     else if (w >= 4 && w % 5 === 0) {
-      const lowHazard = this._rand() < 0.55 ? "pothole" : "barrier";
-      const followGap = Math.max(9.8, speed * 0.54);
+      const lowHazard = diff > 0.45 && this._rand() < 0.6 ? "dog" : this._rand() < 0.55 ? "pothole" : "barrier";
+      const followGap = Math.max(9.4, speed * 0.54);
       const planned = [
         { lane: laneB, z, subType: lowHazard },
         { lane: laneC, z, subType: "dog" },
         { lane: laneB, z: z - followGap, subType: "high_barrier" },
       ];
+      if (diff > 0.55) {
+        planned.push({ lane: safeLane, z: z - followGap, subType: "dog" });
+      }
       if (validateWaveSolvability(planned).solvable) {
         this.createHazardEntity(lowHazard, laneB, z);
-        this.spawnParabolicFoodArc("wing", laneB, z, { count: 5, halfSpan: 3.8 });
-        this.createHazardEntity("dog", laneC, z - 1.2);
+        this.spawnParabolicFoodArc("wing", laneB, z, { count: 5, halfSpan: 3.4 });
+        this.createHazardEntity("dog", laneC, z - 1.0);
 
-        // Follow-up overhead beam in laneB rewards mid-air fast-drop into Slide!
         this.createHazardEntity("high_barrier", laneB, z - followGap);
         this.createFoodEntity("burger", laneB, z - followGap, 0.44);
-        this.createFoodEntity("cola", safeLane, z - followGap * 0.5, 0.48);
+        if (diff > 0.55) {
+          this.createHazardEntity("dog", safeLane, z - followGap);
+        }
+        this.createFoodEntity("cola", safeLane, z - followGap * 0.45, 0.48);
         extraSpan = followGap;
       }
     }
-    // 5. Archetype C: Predator Ambush (Lunging Dog + Lane-Hopping Cat + Parabolic Rainbow Bridge)
+    // 5. Archetype C: Escalating Monster Pack Ambush (1 monster early -> Multi-Dog & Cat Swarms late!)
     else {
-      // Cat patrols strictly between laneB and laneC, keeping safeLane 100% intrusion-free!
-      const useCat = this._rand() < 0.52;
-      if (useCat && Math.abs(laneB - laneC) === 1) {
+      const twoLaneProb = Math.min(0.95, 0.35 + diff * 0.85);
+      const threeLaneSwarmProb = diff > 0.40 ? (diff - 0.40) * 0.95 : 0; // Up to ~57% 3-lane monster waves late game!
+
+      const useCrossCat = this._rand() < 0.42 + diff * 0.22 && Math.abs(laneB - laneC) === 1;
+      if (useCrossCat) {
         const planned = [{ lane: laneB, z, subType: "cat", patrolToLane: laneC }];
+        // At higher distance, add a charging dog on safeLane (jumpable!) or staggered behind!
+        const addThirdDog = this._rand() < threeLaneSwarmProb;
+        if (addThirdDog) {
+          planned.push({ lane: safeLane, z: z - 0.8, subType: "dog" });
+        }
         if (validateWaveSolvability(planned).solvable) {
           this.createHazardEntity("cat", laneB, z, { patrolToLane: laneC });
+          if (addThirdDog) {
+            this.createHazardEntity("dog", safeLane, z - 0.8);
+            this.spawnParabolicFoodArc(this._pick(["cola", "wing", "burger"]), safeLane, z - 0.8);
+          }
         }
       } else {
-        const h1 = this._pick(["dog", "pothole", "barrier", "high_barrier"]);
-        const h2 = this._pick(["pothole", "dog", "barrier"]);
-        const includeSecond = w >= 2 && this._rand() < 0.62;
-        const planned = includeSecond
-          ? [
-              { lane: laneB, z, subType: h1 },
-              { lane: laneC, z, subType: h2 },
-            ]
-          : [{ lane: laneB, z, subType: h1 }];
+        const h1 = this._pickMonsterWeighted(diff);
+        const h2 = this._pickMonsterWeighted(diff) === "cat" ? "dog" : this._pickMonsterWeighted(diff);
+        const includeSecond = (w >= 2 || diff > 0.15) && this._rand() < twoLaneProb;
+        const includeThird = includeSecond && this._rand() < threeLaneSwarmProb;
+
+        const planned = [{ lane: laneB, z, subType: h1 }];
+        if (includeSecond) {
+          planned.push({
+            lane: laneC,
+            z: z - 0.4,
+            subType: h2,
+            ...(h2 === "cat" ? { patrolToLane: laneB } : {}),
+          });
+        }
+        if (includeThird) {
+          // 3rd lane gets a jumpable dog or pothole so player must leap over or slide under!
+          planned.push({ lane: safeLane, z: z - 0.7, subType: this._rand() < 0.72 ? "dog" : "pothole" });
+        }
 
         if (validateWaveSolvability(planned).solvable) {
-          this.createHazardEntity(h1, laneB, z);
-          if ((h1 === "pothole" || h1 === "barrier") && this._rand() < 0.65) {
+          this.createHazardEntity(h1, laneB, z, h1 === "cat" ? { patrolToLane: laneB === 1 ? 0 : 1 } : {});
+          if ((h1 === "pothole" || h1 === "barrier" || h1 === "dog") && this._rand() < 0.58) {
             this.spawnParabolicFoodArc(this._pick(["cola", "wing", "burger"]), laneB, z);
           }
           if (includeSecond) {
-            this.createHazardEntity(h2, laneC, z);
+            this.createHazardEntity(h2, laneC, z - 0.4, h2 === "cat" ? { patrolToLane: laneB } : {});
+          }
+          if (includeThird) {
+            const h3 = planned[2].subType;
+            this.createHazardEntity(h3, safeLane, z - 0.7);
+            this.spawnParabolicFoodArc("burger", safeLane, z - 0.7);
           }
         }
       }
 
-      // Appetizing ground food trail along safeLane (occasionally curving smoothly to invite flow)
+      // Ground food trail along safeLane when safeLane isn't already hosting a jump-arc
       const foodPick = ["cola", "wing", "burger"][w % 3];
-      const count = 3;
-      for (let i = 0; i < count; i++) {
-        this.createFoodEntity(foodPick, safeLane, z + 2.4 - i * 2.5, 0.48);
+      for (let i = 0; i < 3; i++) {
+        this.createFoodEntity(foodPick, safeLane, z + 2.6 - i * 2.4, 0.48);
       }
     }
 
-    const baseGap = 17.5 + Math.min(8.5, Math.max(0, speed - this.baseSpeed) * 0.52);
+    // 6. Escalating Mid-Gap Monster Reinforcements ("追击兽群"): spawns extra dogs/cats between waves as distance grows!
+    const packReinforceProb = diff > 0.18 ? Math.min(0.84, (diff - 0.18) * 1.05) : 0;
+    if (!isRiding && extraSpan === 0 && this._rand() < packReinforceProb) {
+      const packZ = z - (6.8 - diff * 1.1);
+      const packLanes = this._shuffledLanes();
+      const m1 = this._rand() < 0.62 ? "dog" : "cat";
+      const patrolTarget = packLanes[1];
+      this.createHazardEntity(
+        m1,
+        packLanes[0],
+        packZ,
+        m1 === "cat" && Math.abs(packLanes[0] - patrolTarget) === 1
+          ? { patrolToLane: patrolTarget }
+          : {}
+      );
+      // At very deep distances (> 750m), occasionally send a twin-dog pack!
+      if (diff > 0.62 && m1 === "dog" && this._rand() < 0.55) {
+        this.createHazardEntity("dog", packLanes[1], packZ - 0.5);
+      }
+      extraSpan += 2.2;
+    }
+
+    // Wave spacing tightens smoothly from 19.0m (0m) down to 11.4m (1200m+) so monster density surges!
+    const baseGap = (19.0 - diff * 7.6) + Math.min(4.5, Math.max(0, speed - this.baseSpeed) * 0.26);
     this.nextWaveZ -= baseGap + extraSpan;
   }
 
@@ -1380,6 +1476,10 @@ export class Director {
       return events;
     }
 
+    if (typeof playerState.distance === "number") {
+      this.currentDistance = Math.max(0, playerState.distance);
+    }
+
     const p = resolvePlayerHitState({
       ...playerState,
       lastLaneSwitchAge:
@@ -1390,7 +1490,7 @@ export class Director {
     this.nextWaveZ += dz;
     if (this.autoSpawnWaves) {
       while (this.nextWaveZ > this.spawnHorizonZ) {
-        this.spawnNextWave(p);
+        this.spawnNextWave({ ...p, distance: this.currentDistance });
       }
     }
 
@@ -1569,11 +1669,13 @@ export class Director {
               e.active = false;
               e.didCollide = true;
               hitOccurredThisFrame = true;
+              const scaledPenalty = computeHitPenalty(e.penaltyTime, this.currentDistance);
+              const scaledLabel = e.label.replace(/-\d+(\.\d+)?s/, `-${scaledPenalty.toFixed(1)}s`);
               const ev = {
                 type: "hit",
                 subType: e.subType,
-                penaltyTime: e.penaltyTime,
-                label: e.label,
+                penaltyTime: scaledPenalty,
+                label: scaledLabel,
                 x: p.x,
                 y: Math.max(0.5, p.y + 0.4),
                 z: p.z,
