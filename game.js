@@ -1,67 +1,32 @@
 import * as THREE from "./vendor/three.module.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import * as SkeletonUtils from "./vendor/SkeletonUtils.js";
-import { SoundEngine } from "./audio.js";
+
+import { ENV_MODELS } from "./src/env_manifest.js";
+import { createAtmosphereSystem, BIOME_THEMES } from "./src/atmosphere.js";
+import { createHighwayWorld } from "./src/world_builder.js";
+import { createVfxSystem } from "./src/vfx.js";
+import { MusicSequencer } from "./src/music.js";
+import { SfxEngine } from "./src/sfx.js";
+import { ui } from "./src/ui.js";
+import { Director, LANES, COYOTE_TIME_WINDOW } from "./src/director.js";
+import { CameraRig } from "./src/camera_rig.js";
 
 // ============================================================================
-// Constants & Travel Biomes
+// Core Tuning Constants
 // ============================================================================
-const LANES = [-2.35, 0.0, 2.35];
 const INITIAL_TIME = 45.0;
 const MAX_TIME = 60.0;
-const BASE_SPEED = 15.5;
-const MAX_RUN_SPEED = 26.5;
-const MOTO_SPEED = 35.0;
-const CAR_SPEED = 39.5;
-const GRAVITY = -31.0;
-const JUMP_VELOCITY = 11.4;
+const BASE_SPEED = 16.0;
+const MAX_RUN_SPEED = 27.5;
+const MOTO_SPEED = 36.0;
+const CAR_SPEED = 41.0;
+const GRAVITY = -31.5;
+const JUMP_VELOCITY = 11.6;
+const SLIDE_DURATION = 0.62;
+const BIOME_LENGTH_M = 450;
 
-const BIOMES = [
-  {
-    code: "G66",
-    name: "椰风阳光海岸",
-    skyTop: 0x1e88e5,
-    skyHorizon: 0x8be9fd,
-    fogColor: 0x8ad8f0,
-    groundColor: 0xe7cfa1, // warm coastal sand shoulder
-    waterColor: 0x0fb9b1,
-    sunColor: 0xfff5d6,
-    sunIntensity: 2.5,
-    ambIntensity: 1.15,
-    trees: ["palm_tree", "green_tree"],
-    props: ["streetlight", "road_sign", "rock"],
-  },
-  {
-    code: "G318",
-    name: "落日红岩峡谷",
-    skyTop: 0x8c2d19,
-    skyHorizon: 0xffb347,
-    fogColor: 0xf29f58,
-    groundColor: 0xc97a4b, // red-rock canyon shoulder
-    waterColor: 0xb85d38,
-    sunColor: 0xffbe6b,
-    sunIntensity: 2.7,
-    ambIntensity: 1.05,
-    trees: ["autumn_tree", "rock"],
-    props: ["road_sign", "rock", "streetlight"],
-  },
-  {
-    code: "N88",
-    name: "霓虹小镇夜市",
-    skyTop: 0x11152e,
-    skyHorizon: 0x4b2b63,
-    fogColor: 0x2c2046,
-    groundColor: 0x262b38, // urban twilight shoulder
-    waterColor: 0x191d2b,
-    sunColor: 0xc9b8ff,
-    sunIntensity: 1.65,
-    ambIntensity: 1.25,
-    trees: ["green_tree", "palm_tree"],
-    props: ["shop_building", "streetlight", "road_sign"],
-  },
-];
-
-const MODEL_MANIFEST = {
+const CORE_MODEL_MANIFEST = {
   xiaohei: "./models/xiaohei.glb",
   cola: "./models/cola.glb",
   burger: "./models/burger.glb",
@@ -76,6 +41,7 @@ const MODEL_MANIFEST = {
   calico_cat: "./models/calico_cat.glb",
   pothole_pit: "./models/pothole_pit.glb",
   barrier: "./models/barrier.glb",
+  high_barrier: "./models/high_barrier.glb",
   cone: "./models/cone.glb",
   palm_tree: "./models/palm_tree.glb",
   autumn_tree: "./models/autumn_tree.glb",
@@ -86,50 +52,17 @@ const MODEL_MANIFEST = {
   shop_building: "./models/shop_building.glb",
 };
 
+const FULL_MODEL_MANIFEST = { ...CORE_MODEL_MANIFEST };
+for (const [key, meta] of Object.entries(ENV_MODELS)) {
+  if (meta && meta.url) {
+    FULL_MODEL_MANIFEST[key] = meta.url;
+  }
+}
+
 // ============================================================================
-// DOM Elements
+// WebGL2 Renderer, Scene, Lights & Next-Gen Atmosphere / Post-Processing
 // ============================================================================
 const canvas = document.getElementById("game-canvas");
-const hudEl = document.getElementById("hud");
-const loadingScreen = document.getElementById("loading-screen");
-const loadingText = document.getElementById("loading-text");
-const loadingFill = document.getElementById("loading-fill");
-const startScreen = document.getElementById("start-screen");
-const gameoverScreen = document.getElementById("gameover-screen");
-const startBtn = document.getElementById("start-btn");
-const restartBtn = document.getElementById("restart-btn");
-const muteBtn = document.getElementById("mute-btn");
-
-const biomeCodeEl = document.getElementById("biome-code");
-const biomeNameEl = document.getElementById("biome-name");
-const distanceValEl = document.getElementById("distance-val");
-const speedValEl = document.getElementById("speed-val");
-const timerPlateEl = document.getElementById("timer-plate");
-const timerValEl = document.getElementById("timer-val");
-const timerFillEl = document.getElementById("timer-fill");
-const timeDeltasEl = document.getElementById("time-deltas");
-const bestValEl = document.getElementById("best-val");
-const comboChipEl = document.getElementById("combo-chip");
-const toastLayerEl = document.getElementById("toast-layer");
-const vehicleHudEl = document.getElementById("vehicle-hud");
-const vehicleTitleEl = document.getElementById("vehicle-title");
-const vehicleTimeEl = document.getElementById("vehicle-time");
-const vehicleBarFillEl = document.getElementById("vehicle-bar-fill");
-const speedLinesEl = document.getElementById("speed-lines");
-const damageFlashEl = document.getElementById("damage-flash");
-const touchHintEl = document.getElementById("touch-hint");
-
-const finalDistanceEl = document.getElementById("final-distance");
-const newRecordTagEl = document.getElementById("new-record-tag");
-const statBiomeEl = document.getElementById("stat-biome");
-const statFoodEl = document.getElementById("stat-food");
-const statVehicleEl = document.getElementById("stat-vehicle");
-const statHitsEl = document.getElementById("stat-hits");
-
-// ============================================================================
-// Renderer, Scene, Camera & Lighting
-// ============================================================================
-const sound = new SoundEngine();
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
@@ -139,195 +72,90 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 0.96;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(BIOMES[0].fogColor, 0.0115);
+scene.fog = new THREE.FogExp2(BIOME_THEMES[0].fogColor.getHex(), BIOME_THEMES[0].fogDensity);
 
 const camera = new THREE.PerspectiveCamera(
-  54,
+  52,
   window.innerWidth / window.innerHeight,
   0.2,
-  190
+  340
 );
 
-// Sky Dome with vertical gradient shader
-const skyGeo = new THREE.SphereGeometry(145, 24, 16);
-const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  depthWrite: false,
-  uniforms: {
-    topColor: { value: new THREE.Color(BIOMES[0].skyTop) },
-    bottomColor: { value: new THREE.Color(BIOMES[0].skyHorizon) },
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    void main() {
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vWorldPos = wp.xyz;
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 topColor;
-    uniform vec3 bottomColor;
-    varying vec3 vWorldPos;
-    void main() {
-      float h = clamp(normalize(vWorldPos).y * 1.4 + 0.08, 0.0, 1.0);
-      gl_FragColor = vec4(mix(bottomColor, topColor, pow(h, 0.72)), 1.0);
-    }
-  `,
-});
-const skyDome = new THREE.Mesh(skyGeo, skyMat);
-scene.add(skyDome);
-
-const hemiLight = new THREE.HemisphereLight(0xffffff, 0x5c5346, BIOMES[0].ambIntensity);
-hemiLight.position.set(0, 30, 0);
+const hemiLight = new THREE.HemisphereLight(
+  BIOME_THEMES[0].hemiSkyColor.getHex(),
+  BIOME_THEMES[0].hemiGroundColor.getHex(),
+  BIOME_THEMES[0].hemiIntensity
+);
+hemiLight.position.set(0, 35, 0);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(BIOMES[0].sunColor, BIOMES[0].sunIntensity);
+const dirLight = new THREE.DirectionalLight(
+  BIOME_THEMES[0].sunColor.getHex(),
+  BIOME_THEMES[0].sunIntensity
+);
 dirLight.position.set(14, 24, 12);
 dirLight.castShadow = true;
-dirLight.shadow.mapSize.set(1024, 1024);
+dirLight.shadow.mapSize.set(2048, 2048);
 dirLight.shadow.camera.near = 2;
-dirLight.shadow.camera.far = 70;
-dirLight.shadow.camera.left = -14;
-dirLight.shadow.camera.right = 14;
-dirLight.shadow.camera.top = 18;
-dirLight.shadow.camera.bottom = -28;
-dirLight.shadow.bias = -0.0008;
+dirLight.shadow.camera.far = 85;
+dirLight.shadow.camera.left = -18;
+dirLight.shadow.camera.right = 18;
+dirLight.shadow.camera.top = 22;
+dirLight.shadow.camera.bottom = -36;
+dirLight.shadow.bias = -0.0006;
 scene.add(dirLight);
 scene.add(dirLight.target);
 
-// ============================================================================
-// Highway Road & Scrolling Striping Infrastructure
-// ============================================================================
-const ROAD_LEN = 220;
-const roadGroup = new THREE.Group();
-scene.add(roadGroup);
+// Warm Rim / Key Fill Light for Title Showroom & Hero Character Pop
+const heroKeyLight = new THREE.DirectionalLight(0xffd2a6, 0.85);
+heroKeyLight.position.set(-6, 5, 9);
+scene.add(heroKeyLight);
 
-// Procedural crisp asphalt + yellow edge lines + dashed white lane dividers texture
-function createHighwayTexture() {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 512;
-  const g = c.getContext("2d");
-
-  // Asphalt base
-  g.fillStyle = "#2b303a";
-  g.fillRect(0, 0, 512, 512);
-
-  // Subtle asphalt grain
-  for (let i = 0; i < 4500; i++) {
-    const x = Math.random() * 512;
-    const y = Math.random() * 512;
-    const v = 36 + Math.floor(Math.random() * 24);
-    g.fillStyle = `rgb(${v},${v + 3},${v + 8})`;
-    g.fillRect(x, y, 2, 2);
-  }
-
-  // Curb shoulders
-  g.fillStyle = "#484f5c";
-  g.fillRect(0, 0, 26, 512);
-  g.fillRect(486, 0, 26, 512);
-
-  // Double highway amber-yellow outer lines
-  g.fillStyle = "#ffb800";
-  g.fillRect(32, 0, 9, 512);
-  g.fillRect(471, 0, 9, 512);
-
-  // Dashed white 3-lane dividers (at 1/3 and 2/3 of active road width)
-  g.fillStyle = "#f5f7fa";
-  const dividerX = [178, 326];
-  for (const dx of dividerX) {
-    for (let y = 18; y < 512; y += 128) {
-      g.fillRect(dx, y, 8, 72);
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 24);
-  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  return tex;
-}
-
-const highwayTex = createHighwayTexture();
-const roadMesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(8.8, ROAD_LEN),
-  new THREE.MeshStandardMaterial({
-    map: highwayTex,
-    roughness: 0.86,
-    metalness: 0.06,
-  })
-);
-roadMesh.rotation.x = -Math.PI / 2;
-roadMesh.position.set(0, 0, -ROAD_LEN * 0.42);
-roadMesh.receiveShadow = true;
-roadGroup.add(roadMesh);
-
-// Guardrail curbs
-const curbMat = new THREE.MeshStandardMaterial({ color: 0xd9dee8, roughness: 0.6 });
-for (const side of [-1, 1]) {
-  const curb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, ROAD_LEN), curbMat);
-  curb.position.set(side * 4.52, 0.08, -ROAD_LEN * 0.42);
-  curb.receiveShadow = true;
-  roadGroup.add(curb);
-}
-
-// Left & right terrain shoulders + scenic outer water/canyon strip
-const groundMat = new THREE.MeshStandardMaterial({
-  color: BIOMES[0].groundColor,
-  roughness: 0.94,
+const atmosphere = createAtmosphereSystem(renderer, scene, camera, {
+  bloomThreshold: 1.12,
+  bloomStrength: 0.34,
+  bloomRadius: 0.38,
+  environmentIntensity: 0.92,
 });
-const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, ROAD_LEN), groundMat);
-groundMesh.rotation.x = -Math.PI / 2;
-groundMesh.position.set(0, -0.03, -ROAD_LEN * 0.42);
-groundMesh.receiveShadow = true;
-roadGroup.add(groundMesh);
-
-const waterMat = new THREE.MeshStandardMaterial({
-  color: BIOMES[0].waterColor,
-  roughness: 0.32,
-  metalness: 0.15,
-});
-const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(110, ROAD_LEN), waterMat);
-waterMesh.rotation.x = -Math.PI / 2;
-waterMesh.position.set(-72, -0.01, -ROAD_LEN * 0.42);
-roadGroup.add(waterMesh);
+const cameraRig = new CameraRig(camera, { dirLight, autoBindMouse: true, lanes: LANES });
+const vfx = createVfxSystem(scene, { camera });
+const sfx = new SfxEngine();
+const music = new MusicSequencer(() => sfx.getContext());
 
 // ============================================================================
-// Asset Registry & Model Factory (100% Real Loaded GLBs)
+// GLB Model Registry & Normalized Spawner
 // ============================================================================
 const rawGltfs = {};
+const boundsCache = new Map();
 let loadedCount = 0;
-const totalModels = Object.keys(MODEL_MANIFEST).length;
+const totalModels = Object.keys(FULL_MODEL_MANIFEST).length;
 
 function prepareMaterials(root, castShadow = true, receiveShadow = true) {
   root.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = castShadow;
       o.receiveShadow = receiveShadow;
-      if (o.material) {
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) {
-          m.needsUpdate = true;
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of mats) {
+        if ("envMapIntensity" in m && m.envMapIntensity === 1) {
+          m.envMapIntensity = 1.25;
         }
+        m.needsUpdate = true;
       }
     }
   });
 }
 
-// Clone a loaded GLB and normalize its bounding box so min.y = 0, X/Z centered, and max dimension / height matches target
-const boundsCache = new Map();
-
 function spawnNormalizedModel(key, targetSize, mode = "height", castShadow = true) {
   const gltf = rawGltfs[key];
-  if (!gltf) throw new Error(`Missing loaded GLB: ${key}`);
+  if (!gltf) {
+    throw new Error(`Missing loaded GLB: ${key}`);
+  }
 
   const isSkinned = key === "xiaohei" || key.startsWith("dog_");
   const inner = isSkinned ? SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
@@ -348,6 +176,7 @@ function spawnNormalizedModel(key, targetSize, mode = "height", castShadow = tru
 
   let refDim = info.size.y;
   if (mode === "length") refDim = Math.max(info.size.x, info.size.z);
+  else if (mode === "width") refDim = info.size.x;
   else if (mode === "max") refDim = Math.max(info.size.x, info.size.y, info.size.z);
 
   const scale = targetSize / Math.max(refDim, 0.0001);
@@ -363,11 +192,25 @@ function spawnNormalizedModel(key, targetSize, mode = "height", castShadow = tru
   wrapper.userData.inner = inner;
   wrapper.userData.animations = gltf.animations || [];
   wrapper.userData.normScale = scale;
+  wrapper.userData.bounds = info;
   return wrapper;
 }
 
 // ============================================================================
-// Player Rig: Xiaohei + Mountable 3D Motorcycle & Convertible Sports Car
+// World & Interactive Wave Director Containers
+// ============================================================================
+let world = null;
+const entitiesGroup = new THREE.Group();
+scene.add(entitiesGroup);
+
+const director = new Director({
+  entitiesGroup,
+  spawnModel: spawnNormalizedModel,
+  baseSpeed: BASE_SPEED,
+});
+
+// ============================================================================
+// Player Character Rig (Xiaohei + Mountable Cruiser Motorcycle & Roadster)
 // ============================================================================
 const playerGroup = new THREE.Group();
 scene.add(playerGroup);
@@ -378,38 +221,40 @@ const xiaoheiActions = {};
 let activeBaseAction = null;
 let activeOneShot = null;
 
-// Mountable 3D Vehicles attached to playerGroup (toggled during invincible dash!)
 let mountMotoWrap = null;
 let mountCarWrap = null;
 let mountMotoWheels = [];
 let mountCarWheels = [];
 let showcaseMotoWrap = null;
 
-// Soft blob shadow ring directly beneath Xiaohei so jump height is super easy to judge!
-const shadowGeo = new THREE.CircleGeometry(0.56, 24);
-const shadowMat = new THREE.MeshBasicMaterial({
-  color: 0x080a0f,
-  transparent: true,
-  opacity: 0.44,
-  depthWrite: false,
-});
-const blobShadow = new THREE.Mesh(shadowGeo, shadowMat);
+// Ground contact shadow disc under Xiaohei
+const blobShadow = new THREE.Mesh(
+  new THREE.CircleGeometry(0.58, 28),
+  new THREE.MeshBasicMaterial({
+    color: 0x05070d,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+  })
+);
 blobShadow.rotation.x = -Math.PI / 2;
-blobShadow.position.y = 0.015;
+blobShadow.position.y = 0.018;
 scene.add(blobShadow);
 
-// Invincible aura shield ring under vehicle during dash
-const auraGeo = new THREE.RingGeometry(0.95, 1.25, 32);
-const auraMat = new THREE.MeshBasicMaterial({
-  color: 0x18d4ff,
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.75,
-  depthWrite: false,
-});
-const vehicleAura = new THREE.Mesh(auraGeo, auraMat);
+// Vehicle ground neon plasma ring during invincible nitro overdrive
+const vehicleAura = new THREE.Mesh(
+  new THREE.RingGeometry(0.96, 1.28, 36),
+  new THREE.MeshBasicMaterial({
+    color: 0x00f0ff,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.78,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  })
+);
 vehicleAura.rotation.x = -Math.PI / 2;
-vehicleAura.position.y = 0.03;
+vehicleAura.position.y = 0.032;
 vehicleAura.visible = false;
 playerGroup.add(vehicleAura);
 
@@ -424,46 +269,49 @@ function collectWheels(root) {
 }
 
 function setupPlayerAndMounts() {
-  // 1. Xiaohei 3D Character (faces +Z natively -> rotate Math.PI to sprint along -Z!)
   xiaoheiWrap = spawnNormalizedModel("xiaohei", 1.18, "height", true);
   xiaoheiWrap.rotation.y = Math.PI;
   playerGroup.add(xiaoheiWrap);
 
   xiaoheiMixer = new THREE.AnimationMixer(xiaoheiWrap.userData.inner);
   for (const clip of xiaoheiWrap.userData.animations) {
-    const act = xiaoheiMixer.clipAction(clip);
-    xiaoheiActions[clip.name] = act;
+    xiaoheiActions[clip.name] = xiaoheiMixer.clipAction(clip);
   }
 
-  // 2. Mounted Cruiser Motorcycle (motorcycle.glb)
-  mountMotoWrap = spawnNormalizedModel("motorcycle", 1.72, "length", true);
+  mountMotoWrap = spawnNormalizedModel("motorcycle", 1.74, "length", true);
   mountMotoWrap.rotation.y = Math.PI;
   mountMotoWrap.visible = false;
   mountMotoWheels = collectWheels(mountMotoWrap);
   playerGroup.add(mountMotoWrap);
 
-  // 3. Mounted Open-Top Roadster Car (car_convertible.glb)
-  mountCarWrap = spawnNormalizedModel("car_convertible", 2.45, "length", true);
+  mountCarWrap = spawnNormalizedModel("car_convertible", 2.48, "length", true);
   mountCarWrap.rotation.y = Math.PI;
   mountCarWrap.visible = false;
   mountCarWheels = collectWheels(mountCarWrap);
   playerGroup.add(mountCarWrap);
 
-  // 4. Title-Screen Parked Cruiser Motorcycle beside Xiaohei!
-  showcaseMotoWrap = spawnNormalizedModel("motorcycle", 1.65, "length", true);
-  showcaseMotoWrap.position.set(1.18, 0, -0.25);
-  showcaseMotoWrap.rotation.y = -0.58;
+  // Title Screen parked Cruiser Motorcycle beside Xiaohei on Ocean Drive!
+  showcaseMotoWrap = spawnNormalizedModel("motorcycle", 1.68, "length", true);
+  showcaseMotoWrap.position.set(1.16, 0, -0.15);
+  showcaseMotoWrap.rotation.y = -0.56;
+  showcaseMotoWrap.traverse((n) => {
+    if (n.isMesh && n.name && n.name.includes("headlight") && n.material) {
+      n.material = n.material.clone();
+      n.material.emissiveIntensity = 1.6;
+    }
+  });
   scene.add(showcaseMotoWrap);
 
   playBaseAnim("Idle", 0.05);
 }
 
-function playBaseAnim(name, fade = 0.16) {
+function playBaseAnim(name, fade = 0.14) {
   const next = xiaoheiActions[name];
   if (!next || activeBaseAction === next) return;
   next.reset();
   next.setLoop(THREE.LoopRepeat, Infinity);
   next.clampWhenFinished = false;
+  next.setEffectiveWeight(activeOneShot ? 0.12 : 1.0);
   next.play();
   if (activeBaseAction) {
     activeBaseAction.crossFadeTo(next, fade, false);
@@ -471,19 +319,19 @@ function playBaseAnim(name, fade = 0.16) {
   activeBaseAction = next;
 }
 
-function triggerReactionAnim(name, duration = 0.72) {
+function triggerReactionAnim(name, duration = 0.72, clampEnd = false) {
   const act = xiaoheiActions[name];
   if (!act) return;
   if (activeOneShot && activeOneShot !== act) {
     activeOneShot.stop();
   }
   if (activeBaseAction) {
-    activeBaseAction.setEffectiveWeight(0.12);
+    activeBaseAction.setEffectiveWeight(0.1);
   }
   activeOneShot = act;
   act.reset();
   act.setLoop(THREE.LoopOnce, 1);
-  act.clampWhenFinished = false;
+  act.clampWhenFinished = clampEnd;
   act.setEffectiveWeight(1.0);
   act.fadeIn(0.06);
   act.play();
@@ -496,475 +344,116 @@ function triggerReactionAnim(name, duration = 0.72) {
 // ============================================================================
 const BEST_KEY = "xiaohei_runner_best_m_v1";
 let bestDistance = Number(localStorage.getItem(BEST_KEY) || 0) || 0;
-bestValEl.textContent = `${Math.floor(bestDistance)} m`;
 
 const state = {
-  phase: "loading", // 'loading' | 'title' | 'playing' | 'gameover'
-  lane: 1, // 0 (left), 1 (center), 2 (right)
+  phase: "loading", // 'loading' | 'title' | 'playing' | 'paused' | 'gameover'
+  lane: 1,
   x: 0,
   y: 0,
   vy: 0,
   isGrounded: true,
-  rollTimer: 0,
+  coyoteTimer: 0,
+  slideTimer: 0,
+  rollTimer: 0, // alias kept in sync for backward-compat tests
+  isSliding: false,
   speed: BASE_SPEED,
+  baseSpeed: BASE_SPEED,
+  maxRunSpeed: MAX_RUN_SPEED,
   distance: 0,
   timeRemaining: INITIAL_TIME,
   biomeIndex: 0,
   combo: 0,
   comboTimer: 0,
 
-  // Vehicle dash ('none' | 'motorcycle' | 'car')
   vehicleType: "none",
   vehicleTimer: 0,
   vehicleMaxTime: 0,
 
-  // Reactions & Invulnerability
   invulnTimer: 0,
   stumbleSlowTimer: 0,
   reactionName: "",
   reactionTimer: 0,
-  shakeTimer: 0,
-  shakeIntensity: 0,
   lastUrgentSec: -1,
 
-  // Telemetry & Postcard stats
   foodsEaten: 0,
   vehiclesUsed: 0,
   obstaclesHit: 0,
   obstaclesSmashed: 0,
+  nearMisses: 0,
   lastEvent: "",
 };
 
 // ============================================================================
-// World Spawners: Interactive Pickups, Hazards, Scenic Props & 3D Particles
+// Player Actions (Buffered & Direct)
 // ============================================================================
-const entities = []; // active lane items (food, vehicle pickups, obstacles)
-const flyingDebris = []; // obstacles smashed flying during vehicle dash!
-const sceneryProps = []; // roadside trees, streetlights, signs, shops, rocks
-const particles = []; // 3D celebratory stars, exhaust flames, dust puffs
-
-const entitiesGroup = new THREE.Group();
-const sceneryGroup = new THREE.Group();
-const particlesGroup = new THREE.Group();
-scene.add(entitiesGroup, sceneryGroup, particlesGroup);
-
-let nextWaveZ = -26;
-let waveCounter = 0;
-
-// Shared pickup halo geometries (visual ground ring under real 3D GLB models for instant readability)
-const foodHaloGeo = new THREE.RingGeometry(0.36, 0.48, 20);
-const foodHaloMat = new THREE.MeshBasicMaterial({
-  color: 0xffd166,
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.65,
-  depthWrite: false,
-});
-
-const vehiclePadGeo = new THREE.CylinderGeometry(0.95, 1.05, 0.08, 24);
-const vehiclePadMat = new THREE.MeshStandardMaterial({
-  color: 0x18d4ff,
-  emissive: 0x0b7fab,
-  emissiveIntensity: 0.9,
-  roughness: 0.25,
-});
-
-const pitVoidGeo = new THREE.CircleGeometry(0.76, 20);
-const pitVoidMat = new THREE.MeshBasicMaterial({ color: 0x07080c });
-const pitRimGeo = new THREE.RingGeometry(0.74, 0.95, 20);
-const pitRimMat = new THREE.MeshBasicMaterial({
-  color: 0xff5a36,
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.72,
-});
-
-function createFoodEntity(foodKind, lane, z, yOffset = 0.48) {
-  const specs = {
-    cola: { model: "cola", size: 0.62, mode: "height", bonus: 4.0, label: "🥤 冰爽可乐 +4.0s" },
-    wing: {
-      model: Math.random() < 0.55 ? "turkey" : "chicken_wing",
-      size: 0.62,
-      mode: "max",
-      bonus: 5.0,
-      label: "🍗 豪迈烤鸡翅 +5.0s",
-    },
-    burger: { model: "burger", size: 0.66, mode: "max", bonus: 6.5, label: "🍔 双层大汉堡 +6.5s" },
-  };
-  const cfg = specs[foodKind] || specs.burger;
-  const group = new THREE.Group();
-  const model = spawnNormalizedModel(cfg.model, cfg.size, cfg.mode, true);
-  model.position.y = yOffset;
-  if (foodKind === "cola") model.rotation.z = 0.18;
-  group.add(model);
-
-  const halo = new THREE.Mesh(foodHaloGeo, foodHaloMat);
-  halo.rotation.x = -Math.PI / 2;
-  halo.position.y = 0.025;
-  group.add(halo);
-
-  group.position.set(LANES[lane], 0, z);
-  entitiesGroup.add(group);
-
-  entities.push({
-    category: "food",
-    subType: foodKind,
-    lane,
-    x: LANES[lane],
-    y: yOffset,
-    z,
-    radius: 0.72,
-    height: 0.9,
-    bonusTime: cfg.bonus,
-    label: cfg.label,
-    group,
-    visual: model,
-    phase: Math.random() * Math.PI * 2,
-    active: true,
-  });
-}
-
-function createVehiclePickup(vehKind, lane, z) {
-  const isCar = vehKind === "car";
-  const modelKey = isCar ? "car_sports" : "motorcycle";
-  const group = new THREE.Group();
-
-  const pad = new THREE.Mesh(vehiclePadGeo, vehiclePadMat);
-  pad.position.y = 0.04;
-  group.add(pad);
-
-  const model = spawnNormalizedModel(modelKey, isCar ? 1.85 : 1.55, "length", true);
-  model.position.y = 0.12;
-  model.rotation.y = 0.55;
-  group.add(model);
-
-  group.position.set(LANES[lane], 0, z);
-  entitiesGroup.add(group);
-
-  entities.push({
-    category: "vehicle",
-    subType: vehKind,
-    lane,
-    x: LANES[lane],
-    y: 0,
-    z,
-    radius: 0.98,
-    height: 1.3,
-    bonusTime: isCar ? 8.0 : 6.0,
-    dashDuration: isCar ? 8.0 : 7.0,
-    label: isCar ? "🏎️ 敞篷跑车 +8.0s · 无敌狂飙！" : "🏍️ 豪迈摩托 +6.0s · 无敌冲锋！",
-    group,
-    visual: model,
-    phase: Math.random() * Math.PI * 2,
-    active: true,
-  });
-}
-
-function createHazardEntity(hazardKind, lane, z) {
-  const group = new THREE.Group();
-  let mixer = null;
-  let height = 0.95;
-  let radius = 0.74;
-  let vz = 0;
-  let prowlCenter = LANES[lane];
-  let prowlAmp = 0;
-  let label = "";
-  let visual = null;
-
-  if (hazardKind === "dog") {
-    const dogKey = Math.random() < 0.5 ? "dog_husky" : "dog_wolf";
-    visual = spawnNormalizedModel(dogKey, 0.98, "height", true);
-    // Dog natively faces +Z (straight towards oncoming Xiaohei!)
-    group.add(visual);
-    mixer = new THREE.AnimationMixer(visual.userData.inner);
-    const clips = visual.userData.animations;
-    const gallop =
-      clips.find((c) => c.name.includes("Gallop") && !c.name.includes("Jump")) ||
-      clips.find((c) => c.name.includes("Attack")) ||
-      clips[0];
-    if (gallop) {
-      const act = mixer.clipAction(gallop);
-      act.timeScale = 1.25;
-      act.play();
-    }
-    vz = 4.6; // Charges aggressively towards Xiaohei!
-    height = 0.92;
-    radius = 0.72;
-    label = "🐕 拦路恶犬！-6.0s";
-  } else if (hazardKind === "cat") {
-    const catKey = Math.random() < 0.55 ? "bad_cat" : "calico_cat";
-    visual = spawnNormalizedModel(catKey, 0.74, "height", true);
-    group.add(visual);
-    // Bad cat prowls mischievously across adjacent lane boundary!
-    const dir = lane === 0 ? 1 : lane === 2 ? -1 : Math.random() < 0.5 ? 1 : -1;
-    prowlCenter = LANES[lane] + dir * 0.58;
-    prowlAmp = 0.68;
-    height = 0.72;
-    radius = 0.66;
-    label = "🐈 坏猫咪挠人！-6.0s";
-  } else if (hazardKind === "pothole") {
-    // Sunken road pothole pit + dark void + warning cones
-    visual = spawnNormalizedModel("pothole_pit", 1.85, "length", false);
-    visual.position.y = -0.055;
-    group.add(visual);
-
-    const voidDisc = new THREE.Mesh(pitVoidGeo, pitVoidMat);
-    voidDisc.rotation.x = -Math.PI / 2;
-    voidDisc.position.y = 0.072;
-    group.add(voidDisc);
-
-    const rim = new THREE.Mesh(pitRimGeo, pitRimMat);
-    rim.rotation.x = -Math.PI / 2;
-    rim.position.y = 0.075;
-    group.add(rim);
-
-    // Flanking real 3D Kenney construction cones
-    for (const sx of [-0.82, 0.82]) {
-      const cone = spawnNormalizedModel("cone", 0.44, "height", true);
-      cone.position.set(sx, 0, 0.55);
-      group.add(cone);
-    }
-    height = 0.38; // Easy to leap cleanly over!
-    radius = 0.78;
-    label = "🕳️ 踩中路面大坑！-6.0s";
-  } else {
-    // Road construction barrier (jumpable!)
-    visual = spawnNormalizedModel("barrier", 0.88, "height", true);
-    // Scale wider across lane
-    visual.scale.x *= 1.35;
-    group.add(visual);
-    height = 0.84;
-    radius = 0.75;
-    label = "🚧 撞上施工路障！-6.0s";
-  }
-
-  group.position.set(LANES[lane], 0, z);
-  entitiesGroup.add(group);
-
-  entities.push({
-    category: "hazard",
-    subType: hazardKind,
-    lane,
-    x: LANES[lane],
-    y: 0,
-    z,
-    vz,
-    prowlCenter,
-    prowlAmp,
-    phase: Math.random() * Math.PI * 2,
-    radius,
-    height,
-    penaltyTime: 6.0,
-    label,
-    group,
-    visual,
-    mixer,
-    active: true,
-  });
-}
-
-// Spawn fair, Subway-Surfers-style rhythmic waves (always leaving >=1 clear path + rewarding jump arcs!)
-function spawnNextWave() {
-  waveCounter++;
-  const z = nextWaveZ;
-  const lanesOrder = [0, 1, 2].sort(() => Math.random() - 0.5);
-  const safeLane = lanesOrder[0];
-  const hazardLanes =
-    Math.random() < 0.58 ? [lanesOrder[1], lanesOrder[2]] : [lanesOrder[1]];
-
-  const hazardPool = ["dog", "cat", "pothole", "pothole", "dog", "cat", "barrier"];
-  for (const hl of hazardLanes) {
-    const hKind = hazardPool[Math.floor(Math.random() * hazardPool.length)];
-    createHazardEntity(hKind, hl, z);
-
-    // 45% chance to place a tempting Subway-Surfers parabolic food arc RIGHT OVER a pothole or barrier!
-    if ((hKind === "pothole" || hKind === "barrier") && Math.random() < 0.48) {
-      const arcFood = ["cola", "wing", "burger"][Math.floor(Math.random() * 3)];
-      createFoodEntity(arcFood, hl, z + 2.4, 1.15);
-      createFoodEntity(arcFood, hl, z, 1.65);
-      createFoodEntity(arcFood, hl, z - 2.4, 1.15);
-    }
-  }
-
-  // Every 5th wave (when not already riding, or occasionally to extend), spawn a Motorcycle or Sports Car!
-  if (waveCounter % 5 === 3) {
-    const vehKind = Math.random() < 0.58 ? "motorcycle" : "car";
-    createVehiclePickup(vehKind, safeLane, z - 1.5);
-  } else {
-    // Spawn an appetizing food trail of 2-3 items along the safe lane!
-    const foodKinds = ["cola", "wing", "burger"];
-    const pick = foodKinds[waveCounter % foodKinds.length];
-    const count = 2 + (waveCounter % 2);
-    for (let i = 0; i < count; i++) {
-      createFoodEntity(pick, safeLane, z + 2.2 - i * 2.6, 0.48);
-    }
-  }
-
-  // Spacing scales slightly with speed so reaction time always stays crisp & fair
-  const spacing = 14.5 + Math.min(8.0, (state.speed - BASE_SPEED) * 0.45);
-  nextWaveZ -= spacing;
-}
-
-// Roadside Scenic Travel Environment Props Pool
-function initScenery() {
-  for (const p of sceneryProps) {
-    sceneryGroup.remove(p.group);
-  }
-  sceneryProps.length = 0;
-
-  for (let z = 8; z > -165; z -= 11) {
-    spawnSceneryPair(z, state.biomeIndex);
-  }
-}
-
-function spawnSceneryPair(z, biomeIdx) {
-  const biome = BIOMES[biomeIdx % BIOMES.length];
-  for (const side of [-1, 1]) {
-    // Alternate streetlight/road_sign near curb + trees/shops/rocks further out
-    const nearKey =
-      Math.abs(Math.round(z)) % 22 === 0 ? "streetlight" : Math.random() < 0.35 ? "road_sign" : null;
-    if (nearKey) {
-      const nearObj = spawnNormalizedModel(
-        nearKey,
-        nearKey === "streetlight" ? 4.4 : 1.7,
-        "height",
-        false
-      );
-      nearObj.position.set(side * 5.25, 0, z);
-      nearObj.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-      sceneryGroup.add(nearObj);
-      sceneryProps.push({ group: nearObj, z });
-    }
-
-    const farChoices = [...biome.trees, ...biome.props];
-    const farKey = farChoices[Math.floor(Math.random() * farChoices.length)];
-    const targetH =
-      farKey === "shop_building"
-        ? 5.4
-        : farKey.includes("tree")
-        ? 4.8 + Math.random() * 1.8
-        : farKey === "streetlight"
-        ? 4.4
-        : 1.9 + Math.random() * 1.2;
-
-    const farObj = spawnNormalizedModel(farKey, targetH, "height", false);
-    const xDist = farKey === "shop_building" ? 9.8 : 7.4 + Math.random() * 6.5;
-    farObj.position.set(side * xDist, 0, z + (Math.random() - 0.5) * 4.0);
-    farObj.rotation.y =
-      farKey === "shop_building"
-        ? side < 0
-          ? Math.PI * 0.5
-          : -Math.PI * 0.5
-        : Math.random() * Math.PI * 2;
-    sceneryGroup.add(farObj);
-    sceneryProps.push({ group: farObj, z: farObj.position.z });
-  }
-}
-
-// 3D Particle Bursts (Reward Sparkles, Turbo Exhaust, Stumble Dust)
-const sparkGeo = new THREE.OctahedronGeometry(0.12, 0);
-
-function emitBurst(x, y, z, colorHex, count = 16, speedScale = 1.0) {
-  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-  for (let i = 0; i < count; i++) {
-    const m = new THREE.Mesh(sparkGeo, mat);
-    m.position.set(x, y, z);
-    const ang = Math.random() * Math.PI * 2;
-    const spd = (2.2 + Math.random() * 4.2) * speedScale;
-    particlesGroup.add(m);
-    particles.push({
-      mesh: m,
-      vx: Math.cos(ang) * spd,
-      vy: (2.0 + Math.random() * 4.5) * speedScale,
-      vz: Math.sin(ang) * spd,
-      life: 0.55 + Math.random() * 0.25,
-      maxLife: 0.75,
-    });
-  }
-}
-
-// ============================================================================
-// UI Feedback Helpers
-// ============================================================================
-let lastToastEl = null;
-function showToast(text, kind = "good") {
-  state.lastEvent = text;
-  if (lastToastEl && lastToastEl.parentNode) {
-    lastToastEl.remove();
-  }
-  const el = document.createElement("div");
-  el.className = `action-toast ${kind}`;
-  el.textContent = text;
-  toastLayerEl.appendChild(el);
-  lastToastEl = el;
-  setTimeout(() => {
-    if (el.parentNode) el.remove();
-  }, 1180);
-}
-
-function showTimeDelta(seconds) {
-  timeDeltasEl.innerHTML = "";
-  const el = document.createElement("div");
-  const sign = seconds >= 0 ? "+" : "";
-  el.className = `delta-pop ${seconds >= 0 ? "plus" : "minus"}`;
-  el.textContent = `${sign}${seconds.toFixed(1)}s`;
-  timeDeltasEl.appendChild(el);
-  setTimeout(() => {
-    if (el.parentNode) el.remove();
-  }, 980);
-}
-
-function applyBiomeVisuals(biomeIdx) {
-  const b = BIOMES[biomeIdx % BIOMES.length];
-  biomeCodeEl.textContent = b.code;
-  biomeNameEl.textContent = b.name;
-  skyMat.uniforms.topColor.value.setHex(b.skyTop);
-  skyMat.uniforms.bottomColor.value.setHex(b.skyHorizon);
-  scene.fog.color.setHex(b.fogColor);
-  groundMat.color.setHex(b.groundColor);
-  waterMat.color.setHex(b.waterColor);
-  dirLight.color.setHex(b.sunColor);
-  dirLight.intensity = b.sunIntensity;
-  hemiLight.intensity = b.ambIntensity;
-}
-
-// ============================================================================
-// Core Player Controls & Mechanics
-// ============================================================================
-function switchLane(delta) {
-  if (state.phase !== "playing") return;
+function executeSwitchLane(delta) {
   const target = Math.max(0, Math.min(2, state.lane + delta));
   if (target !== state.lane) {
     state.lane = target;
-    sound.playLaneSwitch(delta);
+    director.inputBuffer.lastLaneSwitchAge = 0;
+    sfx.playLaneSwitch(delta);
+    return true;
   }
+  return false;
+}
+
+function switchLane(delta) {
+  if (state.phase !== "playing" || !delta) return;
+  if (!executeSwitchLane(delta)) {
+    director.inputBuffer.queueLane(delta);
+  }
+}
+
+function executeJump() {
+  if (state.isGrounded || state.coyoteTimer > 0) {
+    state.isGrounded = false;
+    state.coyoteTimer = 0;
+    state.vy = JUMP_VELOCITY;
+    state.slideTimer = 0;
+    state.rollTimer = 0;
+    state.isSliding = false;
+    sfx.playJump(state.x / 2.4);
+    if (state.vehicleType === "none") {
+      triggerReactionAnim("Jump", 0.58);
+    }
+    return true;
+  }
+  return false;
 }
 
 function jump() {
   if (state.phase !== "playing") return;
-  if (state.isGrounded) {
-    state.isGrounded = false;
-    state.vy = JUMP_VELOCITY;
-    state.rollTimer = 0;
-    sound.playJump();
-    if (state.vehicleType === "none") {
-      triggerReactionAnim("Jump", 0.58);
-    }
+  if (!executeJump()) {
+    director.inputBuffer.queueJump();
   }
+}
+
+function executeSlide() {
+  state.slideTimer = SLIDE_DURATION;
+  state.rollTimer = SLIDE_DURATION;
+  state.isSliding = true;
+  sfx.playSlide(state.x / 2.4);
+  if (state.vehicleType === "none") {
+    triggerReactionAnim("Slide", SLIDE_DURATION, true);
+  }
+  return true;
 }
 
 function rollOrFastDrop() {
   if (state.phase !== "playing") return;
-  sound.playRoll();
   if (!state.isGrounded) {
-    // Signature Subway-Surfers mid-air fast cancel!
-    state.vy = Math.min(state.vy, -19.5);
-    state.rollTimer = 0.36;
+    // Mid-air Fast-Cancel Slam straight into parkour Slide!
+    state.vy = Math.min(state.vy, -21.0);
+    director.inputBuffer.queueSlide();
+    sfx.playSlide(state.x / 2.4);
   } else {
-    state.rollTimer = 0.52;
+    executeSlide();
   }
 }
 
+// ============================================================================
+// Vehicle Overdrive & Lifecycle Transitions
+// ============================================================================
 function activateVehicle(vehKind, bonusTime, duration, label) {
   state.timeRemaining = Math.min(MAX_TIME, state.timeRemaining + bonusTime);
   state.vehicleType = vehKind;
@@ -972,40 +461,46 @@ function activateVehicle(vehKind, bonusTime, duration, label) {
   state.vehicleMaxTime = duration;
   state.vehiclesUsed++;
   state.stumbleSlowTimer = 0;
+  state.slideTimer = 0;
+  state.rollTimer = 0;
+  state.isSliding = false;
 
   const isCar = vehKind === "car";
   mountMotoWrap.visible = !isCar;
   mountCarWrap.visible = isCar;
   vehicleAura.visible = true;
+  vehicleAura.material.color.setHex(isCar ? 0xffb800 : 0x00f0ff);
 
-  // Position Xiaohei cleanly on the saddle / open-top cockpit!
+  if (activeOneShot) {
+    activeOneShot.stop();
+    activeOneShot = null;
+  }
+  state.reactionName = "";
+  state.reactionTimer = 0;
+
   if (isCar) {
     xiaoheiWrap.position.set(0, 0.16, 0.05);
     xiaoheiWrap.scale.setScalar(0.86);
   } else {
-    xiaoheiWrap.position.set(0, 0.30, -0.06);
+    xiaoheiWrap.position.set(0, 0.3, -0.06);
     xiaoheiWrap.scale.setScalar(0.95);
   }
-  playBaseAnim("RideMoto", 0.12);
+  playBaseAnim("RideMoto", 0.1);
 
-  vehicleHudEl.classList.remove("hidden");
-  touchHintEl.classList.add("hidden");
-  speedLinesEl.classList.remove("hidden");
-  vehicleTitleEl.textContent = isCar
-    ? "🏎️ 敞篷超跑 · 无敌极速冲刺"
-    : "🏍️ 豪迈铁骑 · 无敌极速冲刺";
-
-  showTimeDelta(bonusTime);
-  showToast(label, "ride");
-  emitBurst(playerGroup.position.x, 0.9, playerGroup.position.z, 0x18d4ff, 24, 1.3);
-  sound.playVehiclePickup(isCar);
+  ui.showTimeDelta(bonusTime);
+  ui.showToast(label, "vehicle");
+  ui.setSpeedLines(true);
+  vfx.emitVehicleMount(playerGroup.position, isCar);
+  cameraRig.triggerCameraPunch(0.85);
+  sfx.playVehiclePickup(vehKind, state.x / 2.4);
+  music.setMode("turbo");
 }
 
 function endVehicleDash() {
   if (state.vehicleType === "none") return;
   state.vehicleType = "none";
   state.vehicleTimer = 0;
-  state.invulnTimer = 1.25; // Safe post-dismount grace window!
+  state.invulnTimer = 1.3;
 
   mountMotoWrap.visible = false;
   mountCarWrap.visible = false;
@@ -1013,35 +508,23 @@ function endVehicleDash() {
   xiaoheiWrap.position.set(0, 0, 0);
   xiaoheiWrap.scale.setScalar(1.0);
 
-  vehicleHudEl.classList.add("hidden");
-  speedLinesEl.classList.add("hidden");
-  sound.setVehicleEngine(false);
-  playBaseAnim("Run", 0.15);
-  emitBurst(playerGroup.position.x, 0.8, playerGroup.position.z, 0xffb800, 14, 1.0);
-}
-
-function clearWorldEntities() {
-  for (const e of entities) {
-    entitiesGroup.remove(e.group);
-  }
-  entities.length = 0;
-  for (const f of flyingDebris) {
-    entitiesGroup.remove(f.group);
-  }
-  flyingDebris.length = 0;
-  for (const p of particles) {
-    particlesGroup.remove(p.mesh);
-  }
-  particles.length = 0;
+  ui.hideVehicleHud();
+  ui.setSpeedLines(false);
+  sfx.stopEngine();
+  music.setMode(state.timeRemaining <= 10 ? "urgent" : "normal");
+  playBaseAnim("Run", 0.14);
 }
 
 function startGame() {
   if (state.phase === "loading") return;
-  sound.init();
-  sound.startBgm();
 
-  clearWorldEntities();
+  sfx.init();
+  sfx.playIgnitionStart();
+  music.start("normal");
+
   if (showcaseMotoWrap) showcaseMotoWrap.visible = false;
+  vfx.reset();
+  if (world) world.reset(0);
 
   state.phase = "playing";
   state.lane = 1;
@@ -1049,7 +532,10 @@ function startGame() {
   state.y = 0;
   state.vy = 0;
   state.isGrounded = true;
+  state.coyoteTimer = 0;
+  state.slideTimer = 0;
   state.rollTimer = 0;
+  state.isSliding = false;
   state.speed = BASE_SPEED;
   state.distance = 0;
   state.timeRemaining = INITIAL_TIME;
@@ -1058,18 +544,23 @@ function startGame() {
   state.comboTimer = 0;
   state.vehicleType = "none";
   state.vehicleTimer = 0;
+  state.vehicleMaxTime = 0;
   state.invulnTimer = 0;
   state.stumbleSlowTimer = 0;
   state.reactionName = "";
   state.reactionTimer = 0;
-  state.shakeTimer = 0;
   state.lastUrgentSec = -1;
   state.foodsEaten = 0;
   state.vehiclesUsed = 0;
   state.obstaclesHit = 0;
   state.obstaclesSmashed = 0;
+  state.nearMisses = 0;
   state.lastEvent = "出发！";
 
+  if (activeOneShot) {
+    activeOneShot.stop();
+    activeOneShot = null;
+  }
   mountMotoWrap.visible = false;
   mountCarWrap.visible = false;
   vehicleAura.visible = false;
@@ -1079,71 +570,77 @@ function startGame() {
   xiaoheiWrap.scale.setScalar(1.0);
   playerGroup.position.set(0, 0, 0);
   playerGroup.rotation.set(0, 0, 0);
+  heroKeyLight.intensity = 0.25;
 
-  applyBiomeVisuals(0);
-  initScenery();
-
-  nextWaveZ = -24;
-  waveCounter = 0;
-  for (let i = 0; i < 9; i++) {
-    spawnNextWave();
-  }
-
+  director.reset(-25, 9, state);
+  cameraRig.setMode("playing");
   playBaseAnim("Run", 0.12);
 
-  startScreen.classList.add("hidden");
-  gameoverScreen.classList.add("hidden");
-  hudEl.classList.remove("hidden");
-  vehicleHudEl.classList.add("hidden");
-  speedLinesEl.classList.add("hidden");
-  comboChipEl.classList.add("hidden");
-  timerPlateEl.classList.remove("urgent");
-
-  touchHintEl.classList.remove("hidden");
-  setTimeout(() => touchHintEl.classList.add("hidden"), 4200);
-  showToast("🛣️ 小黑公路狂飙出发！吃美食续时间！", "good");
+  ui.startGameplay({ bestDistance });
+  syncHud();
+  ui.showToast("⚡ 小黑海滨公路点火狂飙！吃美食续时间！", "biome");
 }
 
 function triggerGameOver() {
   state.phase = "gameover";
   endVehicleDash();
-  sound.stopBgm();
-  sound.playGameOver();
-  playBaseAnim("Idle", 0.25);
+  sfx.stopEngine();
+  music.stop();
+  playBaseAnim("Idle", 0.24);
+  cameraRig.setMode("gameover");
 
   const finalMeters = Math.floor(state.distance);
   const isNewRecord = finalMeters > Math.floor(bestDistance);
   if (isNewRecord) {
     bestDistance = finalMeters;
     localStorage.setItem(BEST_KEY, String(finalMeters));
-    bestValEl.textContent = `${finalMeters} m`;
-    newRecordTagEl.classList.remove("hidden");
-  } else {
-    newRecordTagEl.classList.add("hidden");
   }
+  sfx.playGameOver(isNewRecord);
 
-  finalDistanceEl.textContent = finalMeters.toLocaleString("zh-CN");
-  statBiomeEl.textContent = BIOMES[state.biomeIndex % BIOMES.length].name;
-  statFoodEl.textContent = `${state.foodsEaten} 份`;
-  statVehicleEl.textContent = `${state.vehiclesUsed} 次`;
-  statHitsEl.textContent = `${state.obstaclesHit} 次`;
-
-  touchHintEl.classList.add("hidden");
-  gameoverScreen.classList.remove("hidden");
+  const curBiome = BIOME_THEMES[state.biomeIndex % BIOME_THEMES.length];
+  ui.showGameOver({
+    distance: finalMeters,
+    bestDistance: Math.floor(bestDistance),
+    isNewRecord,
+    biomeName: curBiome.name,
+    foodsEaten: state.foodsEaten,
+    vehiclesUsed: state.vehiclesUsed,
+    obstaclesSmashed: state.obstaclesSmashed,
+    nearMisses: state.nearMisses,
+    obstaclesHit: state.obstaclesHit,
+  });
 }
 
+function handleToggleMute() {
+  const muted = sfx.toggleMute();
+  music.setMuted(muted);
+  ui.setMuted(muted);
+}
+
+function handlePauseChange(isPaused) {
+  if (isPaused && state.phase === "playing") {
+    state.phase = "paused";
+    sfx.stopEngine();
+  } else if (!isPaused && state.phase === "paused") {
+    state.phase = "playing";
+  }
+}
+
+ui.bind({
+  onStart: startGame,
+  onRestart: startGame,
+  onMute: handleToggleMute,
+  onPause: handlePauseChange,
+});
+
 // ============================================================================
-// Input Listeners (Desktop Keyboard + Mobile Touch Gestures)
+// Keyboard & Mobile Swipe Input Bindings
 // ============================================================================
 window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
-  if (state.phase === "title" && (k === " " || k === "enter")) {
-    e.preventDefault();
-    startGame();
-    return;
-  }
-  if (state.phase === "gameover" && (k === " " || k === "enter")) {
+
+  if ((state.phase === "title" || state.phase === "gameover") && (k === " " || k === "enter")) {
     e.preventDefault();
     startGame();
     return;
@@ -1167,7 +664,7 @@ window.addEventListener("keydown", (e) => {
 
 let touchStartX = 0;
 let touchStartY = 0;
-let touchHandled = false;
+let touchConsumed = false;
 
 canvas.addEventListener(
   "touchstart",
@@ -1175,7 +672,7 @@ canvas.addEventListener(
     if (!e.touches.length) return;
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
-    touchHandled = false;
+    touchConsumed = false;
   },
   { passive: true }
 );
@@ -1183,11 +680,11 @@ canvas.addEventListener(
 canvas.addEventListener(
   "touchmove",
   (e) => {
-    if (touchHandled || state.phase !== "playing" || !e.touches.length) return;
+    if (touchConsumed || state.phase !== "playing" || !e.touches.length) return;
     const dx = e.touches[0].clientX - touchStartX;
     const dy = e.touches[0].clientY - touchStartY;
-    if (Math.hypot(dx, dy) < 26) return;
-    touchHandled = true;
+    if (Math.hypot(dx, dy) < 24) return;
+    touchConsumed = true;
     if (Math.abs(dx) > Math.abs(dy)) {
       switchLane(dx > 0 ? 1 : -1);
     } else if (dy < 0) {
@@ -1199,130 +696,163 @@ canvas.addEventListener(
   { passive: true }
 );
 
-startBtn.addEventListener("click", startGame);
-restartBtn.addEventListener("click", startGame);
-muteBtn.addEventListener("click", () => {
-  const muted = sound.toggleMute();
-  muteBtn.textContent = muted ? "🔇" : "🔊";
-});
-
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  atmosphere.setSize(window.innerWidth, window.innerHeight);
 });
 
 // ============================================================================
-// Main Simulation Step (60 FPS + Deterministic Hook)
+// Frame Simulation Update
 // ============================================================================
 let titleClock = 0;
 
-function updateSimulation(dt) {
-  titleClock += dt;
+function syncHud() {
+  const curBiome = BIOME_THEMES[state.biomeIndex % BIOME_THEMES.length];
+  const isCar = state.vehicleType === "car";
+  ui.updateHud({
+    biomeCode: curBiome.code,
+    biomeName: curBiome.name,
+    distance: state.distance,
+    bestDistance: Math.max(bestDistance, state.distance),
+    speedKmh: Math.round(state.speed * 4.7),
+    timeRemaining: state.timeRemaining,
+    initialTime: INITIAL_TIME,
+    combo: state.combo,
+    vehicleType: state.vehicleType,
+    vehicleTimer: state.vehicleTimer,
+    vehicleMaxTime: state.vehicleMaxTime,
+    vehicleTitle: isCar
+      ? "敞篷超跑 · 无敌极速冲刺"
+      : "豪迈铁骑 · 无敌极速冲刺",
+  });
+}
 
+function syncAtmosphereLights(dt, distance, speedRatio, trauma) {
+  atmosphere.update(dt, distance, speedRatio, trauma);
+  const ls = atmosphere.getLightingState();
+  dirLight.color.copy(ls.sunColor);
+  dirLight.intensity = ls.sunIntensity;
+  hemiLight.color.copy(ls.hemiSkyColor);
+  hemiLight.groundColor.copy(ls.hemiGroundColor);
+  hemiLight.intensity = ls.hemiIntensity;
+}
+
+function updateSimulation(rawDt) {
+  titleClock += rawDt;
+
+  if (state.phase === "loading" || state.phase === "paused") {
+    return;
+  }
+
+  // 1. Live Interactive 3D Cover Screen (Xiaohei + Cruiser Motorcycle on Vice Sunset Boulevard)
   if (state.phase === "title") {
-    // Heroic live 3D highway preview on Start Screen — Xiaohei facing camera with confident grin!
-    if (xiaoheiMixer) xiaoheiMixer.update(dt);
+    if (xiaoheiMixer) xiaoheiMixer.update(rawDt);
+    if (showcaseMotoWrap) showcaseMotoWrap.visible = true;
+    heroKeyLight.intensity = 0.95;
+
     playerGroup.position.set(-0.55, 0, 0.35);
     playerGroup.rotation.set(0, 0.24, 0);
     if (xiaoheiWrap) xiaoheiWrap.rotation.y = 0;
-    blobShadow.position.set(-0.55, 0.015, 0.35);
+    blobShadow.position.set(-0.55, 0.018, 0.35);
+    blobShadow.scale.setScalar(1.0);
 
-    camera.fov = 44;
-    camera.updateProjectionMatrix();
-    camera.position.set(
-      Math.sin(titleClock * 0.45) * 0.28 + 0.18,
-      1.18,
-      3.25
-    );
-    camera.lookAt(0.18, 0.62, 0.0);
-    dirLight.target.position.set(0, 0, 0);
+    cameraRig.setMode("title");
+    cameraRig.update(rawDt, state);
+    syncAtmosphereLights(rawDt, 0, 0, 0);
+    if (world) world.update(rawDt, 0, 0);
+    vfx.update(rawDt, { x: -0.55, y: 0, z: 0.35, speed: 0, vehicleType: "none", combo: 0, phase: "title", camera });
     return;
   }
 
-  if (state.phase !== "playing") {
-    if (xiaoheiMixer) xiaoheiMixer.update(dt);
+  if (state.phase === "gameover") {
+    if (xiaoheiMixer) xiaoheiMixer.update(rawDt);
+    cameraRig.update(rawDt, state);
+    syncAtmosphereLights(rawDt, state.distance, 0, cameraRig.trauma);
+    vfx.update(rawDt, { x: state.x, y: state.y, z: 0, speed: 0, vehicleType: "none", combo: 0, phase: "gameover", camera });
     return;
   }
 
-  // Restore Xiaohei forward orientation during gameplay
+  // Apply 40ms Micro Hit-Stop time scaling during heavy vehicle obstacle smashes!
+  const dt = cameraRig.stepHitStop(rawDt);
+
   if (xiaoheiWrap && Math.abs(xiaoheiWrap.rotation.y - Math.PI) > 0.01) {
     xiaoheiWrap.rotation.y = Math.PI;
   }
 
-  // 1. Speed & Countdown Timer Progression
-  const targetBaseSpeed = Math.min(MAX_RUN_SPEED, BASE_SPEED + state.distance * 0.0055);
+  // 2. Speed Curve & Countdown Reactor Progression
+  const targetBaseSpeed = Math.min(MAX_RUN_SPEED, BASE_SPEED + state.distance * 0.0058);
   let targetSpeed = targetBaseSpeed;
   if (state.vehicleType === "motorcycle") targetSpeed = MOTO_SPEED;
   else if (state.vehicleType === "car") targetSpeed = CAR_SPEED;
-  else if (state.stumbleSlowTimer > 0) targetSpeed = targetBaseSpeed * 0.56;
+  else if (state.stumbleSlowTimer > 0) targetSpeed = targetBaseSpeed * 0.55;
 
-  state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 7.5);
+  state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 8.0);
   const dz = state.speed * dt;
   state.distance += dz;
 
   state.timeRemaining = Math.max(0, state.timeRemaining - dt);
   if (state.timeRemaining <= 10.0 && state.timeRemaining > 0) {
-    timerPlateEl.classList.add("urgent");
+    if (state.vehicleType === "none") music.setMode("urgent");
     const secInt = Math.ceil(state.timeRemaining);
     if (secInt !== state.lastUrgentSec) {
       state.lastUrgentSec = secInt;
-      sound.playUrgentTick();
+      sfx.playUrgentHeartbeat();
     }
-  } else {
-    timerPlateEl.classList.remove("urgent");
+  } else if (state.vehicleType === "none") {
+    music.setMode("normal");
   }
 
   if (state.timeRemaining <= 0) {
-    updateHud();
+    syncHud();
     triggerGameOver();
     return;
   }
 
-  // 2. Travel Biome Transition every 450m
-  const nextBiome = Math.floor(state.distance / 450);
+  // 3. Multi-Stage Travel Biome Progression (every 450m)
+  const nextBiome = Math.floor(state.distance / BIOME_LENGTH_M);
   if (nextBiome !== state.biomeIndex) {
     state.biomeIndex = nextBiome;
-    applyBiomeVisuals(state.biomeIndex);
-    const b = BIOMES[state.biomeIndex % BIOMES.length];
-    showToast(`📍 驶入新旅途：${b.name}！`, "ride");
+    const b = BIOME_THEMES[state.biomeIndex % BIOME_THEMES.length];
+    sfx.playBiomeUnlock();
+    ui.showToast(`🌴 驶入新赛段：${b.code} ${b.name}`, "biome");
   }
 
-  // 3. Vehicle Dash Timer, Combo Timer, Reaction & Invuln Timers
+  // 4. Vehicle Overdrive, Combo, Slide & Reaction Timers
   if (state.vehicleType !== "none") {
     state.vehicleTimer -= dt;
-    vehicleAura.rotation.z += dt * 4.5;
-    // Spin real 3D motorcycle/car wheels + emit turbo exhaust particles!
-    const activeWheels =
-      state.vehicleType === "car" ? mountCarWheels : mountMotoWheels;
+    vehicleAura.rotation.z += dt * 5.0;
+    const activeWheels = state.vehicleType === "car" ? mountCarWheels : mountMotoWheels;
     for (const w of activeWheels) {
       w.rotation.x -= (state.speed * dt) / 0.3;
-    }
-    if (Math.random() < 0.65) {
-      emitBurst(
-        playerGroup.position.x + (Math.random() - 0.5) * 0.25,
-        0.25,
-        playerGroup.position.z + 1.0,
-        state.vehicleType === "car" ? 0x18d4ff : 0xffb800,
-        1,
-        0.45
-      );
     }
     if (state.vehicleTimer <= 0) {
       endVehicleDash();
     }
   }
 
+  sfx.updateEngine(dt, state.speed, state.vehicleType, state.x);
+
   if (state.comboTimer > 0) {
     state.comboTimer -= dt;
     if (state.comboTimer <= 0) {
       state.combo = 0;
-      comboChipEl.classList.add("hidden");
     }
   }
 
   if (state.stumbleSlowTimer > 0) state.stumbleSlowTimer -= dt;
   if (state.invulnTimer > 0) state.invulnTimer -= dt;
+
+  if (state.slideTimer > 0) {
+    state.slideTimer = Math.max(0, state.slideTimer - dt);
+    state.rollTimer = state.slideTimer;
+    state.isSliding = state.slideTimer > 0;
+  } else {
+    state.isSliding = false;
+    state.rollTimer = 0;
+  }
+
   if (state.reactionTimer > 0) {
     state.reactionTimer -= dt;
     if (state.reactionTimer <= 0) {
@@ -1335,19 +865,19 @@ function updateSimulation(dt) {
     }
   }
 
-  // Blink mesh subtly during post-hit invulnerability
   if (state.invulnTimer > 0 && state.vehicleType === "none") {
     xiaoheiWrap.visible = Math.floor(state.invulnTimer * 16) % 2 === 0;
   } else {
     xiaoheiWrap.visible = true;
   }
 
-  // 4. Lateral Lane Spring, Banking, Jump & Duck-Roll Physics
+  // 5. Lateral Spring, Jump Gravity, Coyote Time & Input Buffer Flush
   const targetX = LANES[state.lane];
   const dx = targetX - state.x;
-  state.x += dx * Math.min(1, dt * 15.5);
+  state.x += dx * Math.min(1, dt * 16.5);
 
   if (!state.isGrounded) {
+    if (state.coyoteTimer > 0) state.coyoteTimer = Math.max(0, state.coyoteTimer - dt);
     state.vy += GRAVITY * dt;
     state.y += state.vy * dt;
     if (state.y <= 0) {
@@ -1355,291 +885,173 @@ function updateSimulation(dt) {
       state.vy = 0;
       state.isGrounded = true;
     }
+  } else {
+    state.coyoteTimer = COYOTE_TIME_WINDOW;
   }
 
-  if (state.rollTimer > 0) {
-    state.rollTimer -= dt;
-  }
+  director.inputBuffer.flush(
+    state,
+    {
+      switchLane: executeSwitchLane,
+      jump: executeJump,
+      slide: executeSlide,
+    },
+    dt
+  );
 
-  // Expressive banking into lane switches, celebratory hop during Cheer, wobble during Stumble!
+  // Expressive Character Pose Modifiers (Cheer Leap, Stumble Wobble, Turn Banking)
   let extraY = 0;
   let extraYaw = 0;
   let extraRoll = 0;
   let extraPitch = 0;
   if (state.reactionName === "Cheer" && state.vehicleType === "none") {
     const p = Math.sin((state.reactionTimer / 0.72) * Math.PI);
-    extraY = 0.24 * p;
-    extraYaw = 0.35 * Math.sin(state.reactionTimer * 14) * p;
+    extraY = 0.22 * p;
+    extraYaw = 0.28 * Math.sin(state.reactionTimer * 14) * p;
   } else if (state.reactionName === "Stumble" && state.vehicleType === "none") {
     const p = Math.sin((state.reactionTimer / 0.8) * Math.PI);
-    extraPitch = -0.32 * p;
-    extraRoll = 0.28 * Math.sin(state.reactionTimer * 22) * p;
+    extraPitch = -0.24 * p;
+    extraRoll = 0.24 * Math.sin(state.reactionTimer * 22) * p;
   }
 
-  const bankAngle = -dx * (state.vehicleType !== "none" ? 0.24 : 0.16) + extraRoll;
-  const rollPitch = (state.rollTimer > 0 && state.vehicleType === "none" ? -0.58 : 0) + extraPitch;
-  const rollSquash = state.rollTimer > 0 && state.vehicleType === "none" ? 0.72 : 1.0;
+  const bankAngle = -dx * (state.vehicleType !== "none" ? 0.25 : 0.16) + extraRoll;
   playerGroup.position.set(state.x, state.y + extraY, 0);
-  playerGroup.rotation.set(rollPitch, extraYaw, bankAngle);
-  if (state.vehicleType === "none") {
-    xiaoheiWrap.scale.set(1.0, rollSquash, 1.0);
-  }
+  playerGroup.rotation.set(extraPitch, extraYaw, bankAngle);
 
-  blobShadow.position.set(state.x, 0.015, 0);
-  const shadowScale = Math.max(0.45, 1.0 - state.y * 0.18);
-  blobShadow.scale.setScalar(state.vehicleType !== "none" ? 1.55 : shadowScale);
+  blobShadow.position.set(state.x, 0.018, 0);
+  const shadowScale = Math.max(0.45, 1.0 - (state.y + extraY) * 0.18);
+  blobShadow.scale.setScalar(state.vehicleType !== "none" ? 1.65 : shadowScale);
 
-  // Update Xiaohei Skeletal AnimationMixer speed-matched to run velocity
   if (xiaoheiMixer) {
     if (activeBaseAction === xiaoheiActions.Run) {
-      activeBaseAction.timeScale = 0.95 + (state.speed - BASE_SPEED) * 0.035;
+      activeBaseAction.timeScale = 0.96 + (state.speed - BASE_SPEED) * 0.036;
     } else if (activeBaseAction) {
       activeBaseAction.timeScale = 1.0;
     }
     xiaoheiMixer.update(dt);
   }
 
-  // 5. Scroll Road Texture & Roadside Scenery
-  highwayTex.offset.y -= dz * 0.108;
-
-  for (let i = sceneryProps.length - 1; i >= 0; i--) {
-    const sp = sceneryProps[i];
-    sp.z += dz;
-    sp.group.position.z = sp.z;
-    if (sp.z > 14) {
-      sceneryGroup.remove(sp.group);
-      sceneryProps.splice(i, 1);
-    }
-  }
-  let minSceneryZ = 0;
-  for (const sp of sceneryProps) {
-    if (sp.z < minSceneryZ) minSceneryZ = sp.z;
-  }
-  while (minSceneryZ > -165) {
-    minSceneryZ -= 11;
-    spawnSceneryPair(minSceneryZ, state.biomeIndex);
+  // 6. Scroll Wet-Specular Highway, Art-Deco Promenade & Overhead Gantries
+  if (world) {
+    world.update(dt, dz, state.biomeIndex);
   }
 
-  // 6. Advance Wave Spawner & Update Interactive Entities + Collisions
-  nextWaveZ += dz;
-  while (nextWaveZ > -135) {
-    spawnNextWave();
-  }
+  // 7. Advance Wave Director, Collisions & Near-Misses
+  director.update(
+    dt,
+    {
+      x: state.x,
+      y: state.y,
+      z: 0,
+      lane: state.lane,
+      targetX,
+      speed: state.speed,
+      isGrounded: state.isGrounded,
+      isSliding: state.isSliding,
+      slideTimer: state.slideTimer,
+      vehicleType: state.vehicleType,
+      invulnTimer: state.invulnTimer,
+      stumbleSlowTimer: state.stumbleSlowTimer,
+    },
+    {
+      onFood: (ev) => {
+        state.foodsEaten++;
+        state.combo++;
+        state.comboTimer = 3.4;
+        const comboBonus = Math.min(2.2, (state.combo - 1) * 0.35);
+        const totalAdd = ev.bonusTime + comboBonus;
+        state.timeRemaining = Math.min(MAX_TIME, state.timeRemaining + totalAdd);
+        state.lastEvent = ev.label;
 
-  const playerHitHeight = state.rollTimer > 0 ? 0.56 : 1.08;
-
-  for (let i = entities.length - 1; i >= 0; i--) {
-    const e = entities[i];
-    e.z += (state.speed + (e.vz || 0)) * dt;
-    e.phase += dt * 3.4;
-
-    if (e.category === "food") {
-      e.visual.rotation.y += dt * 2.4;
-      e.visual.position.y = e.y + Math.sin(e.phase) * 0.09;
-    } else if (e.category === "vehicle") {
-      e.visual.rotation.y += dt * 1.6;
-      e.visual.position.y = 0.12 + Math.sin(e.phase) * 0.06;
-    } else if (e.category === "hazard") {
-      if (e.mixer) e.mixer.update(dt);
-      if (e.subType === "cat" && e.prowlAmp > 0) {
-        const prevX = e.x;
-        e.x = e.prowlCenter + Math.sin(e.phase * 0.85) * e.prowlAmp;
-        e.group.position.x = e.x;
-        e.visual.position.y = Math.abs(Math.sin(e.phase * 2.2)) * 0.09;
-        // Face walking direction (+X -> rot 0, -X -> rot PI)
-        e.visual.rotation.y = e.x >= prevX ? 0 : Math.PI;
-      }
-    }
-
-    e.group.position.z = e.z;
-
-    // Collision Check against Xiaohei (at z = 0)
-    if (e.active && Math.abs(e.z) < 0.92 && Math.abs(e.x - state.x) < e.radius) {
-      if (e.category === "food") {
-        // Vertical reach check for arc foods
-        if (Math.abs(state.y + 0.55 - e.y) < 0.95) {
-          e.active = false;
-          state.foodsEaten++;
-          state.combo++;
-          state.comboTimer = 3.2;
-          const comboBonus = Math.min(2.0, (state.combo - 1) * 0.35);
-          const totalAdd = e.bonusTime + comboBonus;
-          state.timeRemaining = Math.min(MAX_TIME, state.timeRemaining + totalAdd);
-
-          if (state.combo >= 2) {
-            comboChipEl.textContent = `🔥 连吃 x${state.combo}`;
-            comboChipEl.classList.remove("hidden");
-          }
-
-          // Trigger Xiaohei's joyful Cheer action!
-          if (state.vehicleType === "none") {
-            triggerReactionAnim("Cheer", 0.72);
-          }
-          sound.playFood(e.subType, state.combo);
-          showTimeDelta(totalAdd);
-          showToast(e.label, "good");
-          emitBurst(e.x, e.y + 0.3, e.z, 0xffd166, 16, 1.0);
-
-          entitiesGroup.remove(e.group);
-          entities.splice(i, 1);
-          continue;
+        if (state.vehicleType === "none" && !state.isSliding) {
+          triggerReactionAnim("Cheer", 0.72);
         }
-      } else if (e.category === "vehicle") {
-        if (state.y < 1.25) {
-          e.active = false;
-          activateVehicle(e.subType, e.bonusTime, e.dashDuration, e.label);
-          entitiesGroup.remove(e.group);
-          entities.splice(i, 1);
-          continue;
-        }
-      } else if (e.category === "hazard") {
-        // Can jump cleanly over hazards if state.y >= e.height * 0.78!
-        const jumpedOver = state.y > e.height * 0.78;
-        if (!jumpedOver && playerHitHeight > 0.2) {
-          e.active = false;
-          if (state.vehicleType !== "none") {
-            // INVINCIBLE VEHICLE SMASH! Send obstacle flying & award bonus meters!
-            state.obstaclesSmashed++;
-            state.distance += 15;
-            sound.playSmash();
-            state.shakeTimer = 0.18;
-            state.shakeIntensity = 0.16;
-            emitBurst(e.x, 0.7, e.z, 0x18d4ff, 18, 1.35);
-            showToast("💥 无敌撞飞路障！里程 +15m", "ride");
+        sfx.playFood(ev.subType, state.combo, ev.x / 2.4);
+        ui.showTimeDelta(totalAdd);
+        ui.showToast(ev.label, "food");
+        vfx.emitFoodPickup({ x: ev.x, y: ev.y + 0.35, z: ev.z }, ev.subType, state.combo);
+      },
 
-            entities.splice(i, 1);
-            flyingDebris.push({
-              group: e.group,
-              vx: (e.x - state.x) * 6.5 + (Math.random() < 0.5 ? -5.5 : 5.5),
-              vy: 9.5 + Math.random() * 3.5,
-              vz: -state.speed * 1.35,
-              rx: 6 + Math.random() * 6,
-              ry: 6 + Math.random() * 6,
-              life: 1.1,
-            });
-            continue;
-          } else if (state.invulnTimer <= 0) {
-            // Hit Dog / Cat / Pothole -> Deduct time & trigger nearly-falling Stumble animation!
-            state.obstaclesHit++;
-            state.combo = 0;
-            comboChipEl.classList.add("hidden");
-            state.timeRemaining = Math.max(0, state.timeRemaining - e.penaltyTime);
-            state.invulnTimer = 1.15;
-            state.stumbleSlowTimer = 0.65;
-            state.shakeTimer = 0.36;
-            state.shakeIntensity = 0.28;
+      onVehicle: (ev) => {
+        state.lastEvent = ev.label;
+        activateVehicle(ev.subType, ev.bonusTime, ev.dashDuration, ev.label);
+      },
 
-            triggerReactionAnim("Stumble", 0.8);
-            sound.playHit(e.subType);
-            showTimeDelta(-e.penaltyTime);
-            showToast(`${e.label} · 小黑险些摔倒！`, "bad");
-            emitBurst(state.x, 0.5, 0, 0xe63928, 18, 1.1);
+      onSmash: (ev) => {
+        state.obstaclesSmashed++;
+        state.distance += ev.bonusDistance;
+        state.lastEvent = ev.label;
+        sfx.playSmash(ev.x / 2.4);
+        cameraRig.triggerSmashImpact(1.0);
+        vfx.emitObstacleSmash({ x: ev.x, y: 0.75, z: ev.z });
+        ui.showToast(ev.label, "vehicle");
+      },
 
-            damageFlashEl.classList.add("active");
-            setTimeout(() => damageFlashEl.classList.remove("active"), 240);
-          }
-        }
-      }
+      onNearMiss: (ev) => {
+        state.nearMisses++;
+        state.timeRemaining = Math.min(MAX_TIME, state.timeRemaining + ev.bonusTime);
+        state.lastEvent = ev.label;
+        sfx.playNearMiss(state.x / 2.4);
+        ui.showTimeDelta(ev.bonusTime);
+        ui.showToast(ev.label, "nearmiss");
+        vfx.emitNearMiss({ x: ev.x, y: ev.y, z: ev.z });
+      },
+
+      onHit: (ev) => {
+        state.obstaclesHit++;
+        state.combo = 0;
+        state.comboTimer = 0;
+        state.slideTimer = 0;
+        state.rollTimer = 0;
+        state.isSliding = false;
+        state.timeRemaining = Math.max(0, state.timeRemaining - ev.penaltyTime);
+        state.invulnTimer = 1.2;
+        state.stumbleSlowTimer = 0.68;
+        state.lastEvent = ev.label;
+
+        triggerReactionAnim("Stumble", 0.82);
+        sfx.playHit(ev.subType, state.x / 2.4);
+        cameraRig.triggerDamageShake(0.82);
+        vfx.emitStumbleImpact({ x: state.x, y: 0.5, z: 0 });
+        ui.showTimeDelta(-ev.penaltyTime);
+        ui.showToast(`${ev.label} · 小黑险些摔倒！`, "hit");
+        ui.triggerDamageFlash(260);
+      },
     }
+  );
 
-    if (e.z > 10) {
-      entitiesGroup.remove(e.group);
-      entities.splice(i, 1);
-    }
-  }
+  // 8. Update Spring Chase Camera, Next-Gen VFX Ribbon Trails & Post-Processing Uniforms
+  cameraRig.update(rawDt, state);
 
-  // 7. Update Smashed Flying Obstacles & 3D Particles
-  for (let i = flyingDebris.length - 1; i >= 0; i--) {
-    const f = flyingDebris[i];
-    f.life -= dt;
-    f.vy -= 22 * dt;
-    f.group.position.x += f.vx * dt;
-    f.group.position.y += f.vy * dt;
-    f.group.position.z += f.vz * dt;
-    f.group.rotation.x += f.rx * dt;
-    f.group.rotation.y += f.ry * dt;
-    if (f.life <= 0) {
-      entitiesGroup.remove(f.group);
-      flyingDebris.splice(i, 1);
-    }
-  }
+  const speedRatio = Math.max(
+    0,
+    Math.min(1, (state.speed - BASE_SPEED) / (CAR_SPEED - BASE_SPEED))
+  );
+  syncAtmosphereLights(dt, state.distance, speedRatio, cameraRig.trauma);
 
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.life -= dt;
-    p.vy -= 12 * dt;
-    p.mesh.position.x += p.vx * dt;
-    p.mesh.position.y += p.vy * dt;
-    p.mesh.position.z += p.vz * dt;
-    const s = Math.max(0.01, p.life / p.maxLife);
-    p.mesh.scale.setScalar(s);
-    if (p.life <= 0) {
-      particlesGroup.remove(p.mesh);
-      particles.splice(i, 1);
-    }
-  }
+  vfx.update(dt, {
+    x: state.x,
+    y: state.y + extraY,
+    z: 0,
+    bankAngle,
+    pitch: extraPitch,
+    yaw: extraYaw,
+    speed: state.speed,
+    vehicleType: state.vehicleType,
+    combo: state.combo,
+    phase: state.phase,
+    camera,
+  });
 
-  // 8. Subway-Surfers Dynamic Chase Camera + FOV Punch + Trauma Shake
-  const targetFov =
-    state.vehicleType === "car"
-      ? 67
-      : state.vehicleType === "motorcycle"
-      ? 63
-      : 54 + Math.min(5, (state.speed - BASE_SPEED) * 0.35);
-  camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
-  camera.updateProjectionMatrix();
-
-  let shakeX = 0;
-  let shakeY = 0;
-  if (state.shakeTimer > 0) {
-    state.shakeTimer -= dt;
-    shakeX = (Math.random() - 0.5) * state.shakeIntensity;
-    shakeY = (Math.random() - 0.5) * state.shakeIntensity;
-  }
-
-  const camTargetX = state.x * 0.52 + shakeX;
-  const camTargetY = 3.35 + state.y * 0.32 + shakeY;
-  const camTargetZ = state.vehicleType !== "none" ? 5.95 : 5.3;
-  camera.position.x += (camTargetX - camera.position.x) * Math.min(1, dt * 10);
-  camera.position.y += (camTargetY - camera.position.y) * Math.min(1, dt * 10);
-  camera.position.z += (camTargetZ - camera.position.z) * Math.min(1, dt * 8);
-  camera.lookAt(state.x * 0.24, 1.15 + state.y * 0.18, -8.5);
-
-  dirLight.position.set(state.x + 14, 24, 12);
-  dirLight.target.position.set(state.x, 0, -10);
-
-  updateHud();
-}
-
-function updateHud() {
-  distanceValEl.textContent = Math.floor(state.distance).toLocaleString("zh-CN");
-  const kmh = Math.round(state.speed * 4.6);
-  speedValEl.textContent = `${kmh} km/h`;
-
-  timerValEl.textContent = `${state.timeRemaining.toFixed(1)}s`;
-  const pct = Math.max(0, Math.min(100, (state.timeRemaining / INITIAL_TIME) * 100));
-  timerFillEl.style.width = `${pct}%`;
-  if (state.timeRemaining <= 10) {
-    timerFillEl.style.backgroundColor = "#e63928";
-  } else if (state.timeRemaining <= 22) {
-    timerFillEl.style.backgroundColor = "#ffb800";
-  } else {
-    timerFillEl.style.backgroundColor = "#17c389";
-  }
-
-  if (state.vehicleType !== "none") {
-    vehicleTimeEl.textContent = `${Math.max(0, state.vehicleTimer).toFixed(1)}s`;
-    const vpct = Math.max(0, Math.min(100, (state.vehicleTimer / state.vehicleMaxTime) * 100));
-    vehicleBarFillEl.style.width = `${vpct}%`;
-  }
+  syncHud();
 }
 
 // ============================================================================
-// Bootstrapping & Asset Loader
+// Asset Loader & Main Render Loop
 // ============================================================================
-async function loadAllModels() {
+async function boot() {
   const loader = new GLTFLoader();
-  const entries = Object.entries(MODEL_MANIFEST);
+  const entries = Object.entries(FULL_MODEL_MANIFEST);
 
   await Promise.all(
     entries.map(
@@ -1650,50 +1062,57 @@ async function loadAllModels() {
             (gltf) => {
               rawGltfs[key] = gltf;
               loadedCount++;
-              const pct = Math.round((loadedCount / totalModels) * 100);
-              loadingFill.style.width = `${pct}%`;
-              loadingText.textContent = `正在装载小黑与开源 3D 场景模型 (${loadedCount}/${totalModels})…`;
+              ui.setLoadingProgress(
+                loadedCount,
+                totalModels,
+                `正在装载次世代海滨街区与角色资产 (${loadedCount}/${totalModels})…`
+              );
               resolve();
             },
             undefined,
-            (err) => reject(new Error(`Failed to load ${url}: ${err?.message || err}`))
+            (err) => reject(new Error(`加载失败 ${url}: ${err?.message || err}`))
           );
         })
     )
   );
 
   setupPlayerAndMounts();
-  applyBiomeVisuals(0);
-  initScenery();
+  world = createHighwayWorld(scene, spawnNormalizedModel, ENV_MODELS);
+  if (world && world.roadMesh && world.roadMesh.material) {
+    world.roadMesh.material.envMapIntensity = 0.42;
+    world.roadMesh.material.needsUpdate = true;
+  }
+  syncAtmosphereLights(0.016, 0, 0, 0);
 
   state.phase = "title";
-  loadingScreen.classList.add("hidden");
-  startScreen.classList.remove("hidden");
+  cameraRig.setMode("title", { force: true });
+  ui.showScreen("start");
+  ui.updateHud({ bestDistance });
 }
 
-loadAllModels().catch((err) => {
+boot().catch((err) => {
   console.error(err);
-  loadingText.textContent = `模型加载失败：${err.message}（请通过本地 HTTP 服务或 GitHub Pages 打开）`;
+  ui.setLoadingProgress(loadedCount, totalModels, `资源加载异常：${err.message}`);
 });
 
-// ============================================================================
-// Animation Loop & Automated Verification Hooks
-// ============================================================================
 let lastFrameMs = performance.now();
 let manualStepping = false;
 
-function animate(nowMs) {
-  requestAnimationFrame(animate);
+function frameLoop(nowMs) {
+  requestAnimationFrame(frameLoop);
+  let dt = 0.016;
   if (!manualStepping) {
-    const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
+    dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
     updateSimulation(dt);
   }
-  renderer.render(scene, camera);
+  atmosphere.render(dt);
 }
-requestAnimationFrame(animate);
+requestAnimationFrame(frameLoop);
 
-// Deterministic test & inspection API
+// ============================================================================
+// Automated Verification & Headless Inspection Hooks
+// ============================================================================
 window.advanceTime = (ms) => {
   manualStepping = true;
   const steps = Math.max(1, Math.round(ms / (1000 / 60)));
@@ -1701,7 +1120,7 @@ window.advanceTime = (ms) => {
   for (let i = 0; i < steps; i++) {
     updateSimulation(dt);
   }
-  renderer.render(scene, camera);
+  atmosphere.render(dt);
 };
 
 window.render_game_to_text = () =>
@@ -1711,10 +1130,11 @@ window.render_game_to_text = () =>
     lane: state.lane,
     x: Number(state.x.toFixed(2)),
     y: Number(state.y.toFixed(2)),
+    isSliding: state.isSliding,
     speed: Number(state.speed.toFixed(2)),
     distanceMeters: Math.floor(state.distance),
     timeRemaining: Number(state.timeRemaining.toFixed(2)),
-    biome: BIOMES[state.biomeIndex % BIOMES.length].name,
+    biome: BIOME_THEMES[state.biomeIndex % BIOME_THEMES.length].name,
     vehicleType: state.vehicleType,
     vehicleTimer: Number(state.vehicleTimer.toFixed(2)),
     reactionName: state.reactionName,
@@ -1722,8 +1142,9 @@ window.render_game_to_text = () =>
     vehiclesUsed: state.vehiclesUsed,
     obstaclesHit: state.obstaclesHit,
     obstaclesSmashed: state.obstaclesSmashed,
-    nearbyEntities: entities
-      .filter((e) => e.z > -35 && e.z < 5)
+    nearMisses: state.nearMisses,
+    nearbyEntities: director.entities
+      .filter((e) => e.z > -38 && e.z < 5)
       .slice(0, 8)
       .map((e) => ({
         category: e.category,
@@ -1735,13 +1156,20 @@ window.render_game_to_text = () =>
 
 window.__GAME__ = {
   state,
+  director,
+  cameraRig,
+  atmosphere,
+  vfx,
   startGame,
   switchLane,
   jump,
+  slide: rollOrFastDrop,
   rollOrFastDrop,
-  clearWorldEntities,
-  createFoodEntity,
-  createVehiclePickup,
-  createHazardEntity,
+  clearWorldEntities: () => director.clearWorldEntities(),
+  createFoodEntity: (...args) => director.createFoodEntity(...args),
+  createVehiclePickup: (...args) => director.createVehiclePickup(...args),
+  createHazardEntity: (...args) => director.createHazardEntity(...args),
+  spawnParabolicFoodArc: (...args) => director.spawnParabolicFoodArc(...args),
   endVehicleDash,
+  triggerGameOver,
 };

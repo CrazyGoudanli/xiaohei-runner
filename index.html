@@ -3,158 +3,397 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>小黑环游记：公路狂飙 — 3D 跑酷</title>
-  <meta name="description" content="和性格豪迈的旅人小黑一起踏上公路狂飙之旅！吃可乐汉堡鸡翅续命，跨上摩托与跑车无敌冲锋，躲避拦路恶犬、坏猫咪与路面坑洼。" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23171A21'/><rect x='5' y='5' width='54' height='54' rx='10' fill='none' stroke='%23FFB800' stroke-width='4'/><text x='32' y='43' font-size='28' text-anchor='middle' fill='%23FFB800' font-family='sans-serif' font-weight='900'>黑</text></svg>" />
+  <title>小黑环游记：公路狂飙 — XIAOHEI: LEONIDA ROAD TRIP</title>
+  <meta name="description" content="和豪迈旅人小黑一起踏上海滨落日霓虹公路狂飙之旅！狂炫美食续命、跨上巡航重机与敞篷超跑氮气无敌冲锋，极限闪避恶犬、坏猫与路面坑洼。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%23FF2E93'/><stop offset='55%25' stop-color='%23FF7A2F'/><stop offset='100%25' stop-color='%23FFB800'/></linearGradient></defs><polygon points='10,4 60,4 54,60 4,60' fill='%230B0D19' stroke='url(%23g)' stroke-width='4'/><text x='32' y='44' font-size='30' font-style='italic' text-anchor='middle' fill='url(%23g)' font-family='sans-serif' font-weight='900'>黑</text></svg>" />
+  <link rel="stylesheet" href="./fonts/fonts.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div id="game-root">
     <canvas id="game-canvas" aria-label="小黑环游记 3D 跑酷游戏画面"></canvas>
 
-    <!-- Speed lines overlay active during vehicle turbo dash -->
+    <!-- Full-screen FX Layers -->
     <div id="speed-lines" class="speed-lines hidden" aria-hidden="true"></div>
-    <!-- Hit flash vignette when hitting dog/cat/pothole -->
+    <div id="low-time-vignette" class="low-time-vignette" aria-hidden="true"></div>
     <div id="damage-flash" class="damage-flash" aria-hidden="true"></div>
 
-    <!-- Top Gameplay HUD -->
+    <!-- ==================================================================
+         Next-Gen Arcade Racing HUD (#hud)
+         ================================================================== -->
     <header id="hud" class="hud hidden">
+      <!-- Top-Left: Highway Stage Plaque + Floating Rolling Odometer -->
       <div class="hud-left">
         <div class="route-sign">
-          <span class="route-code" id="biome-code">G66</span>
-          <div class="route-detail">
-            <span class="route-name" id="biome-name">椰风海岸公路</span>
-            <div class="odometer-row">
-              <span class="odometer-val" id="distance-val">0</span>
-              <span class="odometer-unit">m</span>
-              <span class="speed-chip" id="speed-val">72 km/h</span>
-            </div>
+          <div class="route-plaque-row">
+            <span class="route-shield">
+              <small class="route-prefix">ROUTE</small>
+              <span class="route-code" id="biome-code">G66</span>
+            </span>
+            <span class="route-name" id="biome-name">椰风海滨大道</span>
+          </div>
+          <div class="odometer-row">
+            <span class="odometer-val font-hud-num" id="distance-val">0</span>
+            <span class="odometer-unit">M</span>
+          </div>
+          <div class="best-micro-row">
+            <span class="best-micro-bar"></span>
+            <span class="best-micro-label">BEST</span>
+            <span class="best-micro-val font-hud-num" id="best-val">0 m</span>
           </div>
         </div>
       </div>
 
+      <!-- Top-Center: High-Energy Reactor Countdown Progress Bar -->
       <div class="hud-center">
-        <div class="timer-plate" id="timer-plate">
+        <div class="timer-plate" id="timer-plate" data-tier="abundant">
           <div class="timer-top">
-            <span class="timer-label">剩余旅途时间</span>
-            <span class="timer-num" id="timer-val">45.0s</span>
+            <span class="timer-label">
+              <i class="reactor-dot"></i>
+              <span>REACTOR</span>
+              <em>旅途余时</em>
+            </span>
+            <span class="timer-num font-hud-num" id="timer-val">
+              <span class="timer-int" id="timer-int">45</span><span class="timer-dec" id="timer-dec">.0</span><small class="timer-sec-unit">S</small>
+            </span>
           </div>
           <div class="timer-track">
             <div class="timer-fill" id="timer-fill"></div>
+            <div class="timer-segments" aria-hidden="true"></div>
           </div>
           <div id="time-deltas" class="time-deltas"></div>
+          <div id="time-deltas-stage" class="time-deltas-stage" aria-hidden="true"></div>
         </div>
       </div>
 
+      <!-- Top-Right: Tactical Pause & Audio Controls -->
       <div class="hud-right">
-        <div class="record-plate">
-          <span class="record-caption">最远纪录</span>
-          <span class="record-num" id="best-val">0 m</span>
+        <button id="pause-btn" class="icon-btn" type="button" title="暂停 / 继续 (P)" aria-label="暂停或继续游戏" data-paused="false">
+          <svg class="ui-svg icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z" fill="currentColor" />
+          </svg>
+          <svg class="ui-svg icon-play hidden" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 5l12 7-12 7V5z" fill="currentColor" />
+          </svg>
+        </button>
+        <button id="mute-btn" class="icon-btn" type="button" title="开关音效 (M)" aria-label="开关音效" data-muted="false">
+          <svg class="ui-svg icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" fill="currentColor" />
+          </svg>
+          <svg class="ui-svg icon-sound-off hidden" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 4v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Bottom-Right: Forza / Asphalt Arcade Digital Speedometer + HEAT Combo Badge -->
+      <div class="speed-cluster" id="speed-cluster">
+        <div id="combo-chip" class="combo-chip hidden" data-heat="hot">
+          <svg class="heat-flame-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z" fill="currentColor" />
+          </svg>
+          <span class="combo-text" id="combo-text">HEAT ×2</span>
         </div>
-        <div id="combo-chip" class="combo-chip hidden">连吃 x2</div>
-        <button id="mute-btn" class="icon-btn" type="button" title="开关音效" aria-label="开关音效">🔊</button>
+
+        <div class="speedometer-pod" id="speedometer-pod" data-gear="1">
+          <div class="speed-readout">
+            <span class="speed-chip font-hud-num" id="speed-val">
+              <span class="speed-digits" id="speed-digits">72</span><small class="speed-unit">KM/H</small>
+            </span>
+          </div>
+          <div class="speed-gear-bars" id="speed-gear-bars" aria-hidden="true">
+            <i class="gear-seg active"></i>
+            <i class="gear-seg active"></i>
+            <i class="gear-seg"></i>
+            <i class="gear-seg"></i>
+            <i class="gear-seg"></i>
+            <i class="gear-seg"></i>
+          </div>
+        </div>
       </div>
     </header>
 
-    <!-- Center action feedback callout -->
+    <!-- Upper-Center Non-Obstructing Skewed Dynamic Callout Layer -->
     <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
 
-    <!-- Bottom Vehicle Invincible Dash Gauge -->
-    <div id="vehicle-hud" class="vehicle-hud hidden">
-      <div class="vehicle-hud-top">
-        <span id="vehicle-title">🏍️ 豪迈铁骑 · 无敌冲刺中</span>
-        <span id="vehicle-time">6.0s</span>
-      </div>
-      <div class="vehicle-bar-track">
-        <div id="vehicle-bar-fill" class="vehicle-bar-fill"></div>
+    <!-- Bottom-Center: Segmented Asphalt Nitro Overdrive Gauge -->
+    <div id="vehicle-hud" class="vehicle-hud hidden" data-vehicle="motorcycle">
+      <div class="vehicle-hud-inner">
+        <div class="vehicle-hud-top">
+          <div class="vehicle-title-wrap">
+            <span class="nitro-tag">NITRO OVERDRIVE</span>
+            <span id="vehicle-title">豪迈铁骑 · 无敌冲刺</span>
+          </div>
+          <span id="vehicle-time" class="font-hud-num">6.0s</span>
+        </div>
+        <div class="vehicle-bar-track">
+          <div id="vehicle-bar-fill" class="vehicle-bar-fill"></div>
+          <div class="vehicle-bar-cuts" aria-hidden="true">
+            <i></i><i></i>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Mobile quick touch hint (fades automatically after start) -->
-    <div id="touch-hint" class="touch-hint hidden">左右滑动变道 · 上滑跳跃 · 下滑俯冲翻滚</div>
+    <!-- Quick Control Gesture Pill -->
+    <div id="touch-hint" class="touch-hint hidden">
+      <span class="hint-slash">//</span> 左右滑屏变道 · 上滑跳跃 · 下滑滑铲翻滚
+    </div>
 
-    <!-- Loading Screen -->
-    <section id="loading-screen" class="overlay-screen">
-      <div class="road-card loading-card">
-        <div class="shield-badge">G66 · 旅途整备中</div>
-        <h1 class="hero-title">小黑环游记</h1>
-        <p class="loading-status" id="loading-text">正在装载小黑与开源 3D 场景模型 (0/21)…</p>
+    <!-- ==================================================================
+         Loading Screen (#loading-screen) — Leonida Sunset Telemetry Boot
+         ================================================================== -->
+    <section id="loading-screen" class="overlay-screen loading-layout">
+      <div class="loading-poster">
+        <div class="crest-row">
+          <svg class="leonida-crest-svg" viewBox="0 0 88 88" aria-hidden="true">
+            <defs>
+              <linearGradient id="sunsetDiscLoad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#FFE66D" />
+                <stop offset="38%" stop-color="#FF8A2B" />
+                <stop offset="76%" stop-color="#FF2E93" />
+                <stop offset="100%" stop-color="#6B2FBB" />
+              </linearGradient>
+            </defs>
+            <circle cx="44" cy="44" r="38" fill="url(#sunsetDiscLoad)" />
+            <rect x="6" y="48" width="76" height="2.6" fill="#0B0D19" opacity="0.55" />
+            <rect x="6" y="55" width="76" height="3.4" fill="#0B0D19" opacity="0.7" />
+            <rect x="6" y="63" width="76" height="4.5" fill="#0B0D19" opacity="0.85" />
+            <path d="M35 76c1-14 4-25 8-35-6-1-13 1-18 6 4-7 11-11 19-10-4-5-11-7-17-5 6-5 14-5 20 1 1-7 6-12 13-14-4 5-6 10-5 15 6-4 14-3 19 2-6 0-12 1-17 5 6 1 12 5 15 11-6-3-12-4-17-2-3 10-5 20-5 26H35z" fill="#0B0D19" />
+            <circle cx="44" cy="44" r="40" fill="none" stroke="#00F0FF" stroke-width="2.2" stroke-dasharray="170 28" />
+          </svg>
+          <span class="leonida-eyebrow">LEONIDA COAST // ENGINE IGNITION</span>
+        </div>
+
+        <h1 class="gta-title" data-text="小黑环游记">小黑环游记</h1>
+        <div class="gta-sub-lockup">
+          <span class="gta-en-sub">XIAOHEI : LEONIDA ROAD TRIP</span>
+          <span class="gta-cn-pill">公路狂飙</span>
+        </div>
+
+        <p class="loading-status" id="loading-text">正在装载小黑与 3D 海岸公路资产 (0/22)…</p>
         <div class="loading-track">
           <div class="loading-fill" id="loading-fill"></div>
         </div>
       </div>
     </section>
 
-    <!-- Title / Start Screen (Transparent over live 3D Xiaohei & Cruiser Motorcycle) -->
+    <!-- ==================================================================
+         Start Screen (#start-screen) — Asymmetric GTA 6 Magazine Cover
+         Center & Right 100% open to live 3D Xiaohei & Cruiser Motorcycle!
+         ================================================================== -->
     <section id="start-screen" class="overlay-screen start-layout hidden">
-      <div class="start-header">
-        <div class="shield-badge">HIGHWAY 66 · 限时无尽跑酷</div>
-        <h1 class="hero-title">小黑环游记<span>公路狂飙</span></h1>
-        <p class="hero-desc">豪迈旅人小黑说走就走！在倒计时耗尽前一路狂奔，吃美食续时间、跨上摩托跑车无敌冲刺！</p>
+      <!-- Top-Left Magazine Masthead & Record Medal -->
+      <div class="cover-top-bar">
+        <div class="cover-brand-cluster">
+          <div class="crest-badge-wrap">
+            <svg class="leonida-crest-svg" viewBox="0 0 88 88" aria-hidden="true">
+              <defs>
+                <linearGradient id="sunsetDiscHero" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FFF282" />
+                  <stop offset="35%" stop-color="#FFB800" />
+                  <stop offset="70%" stop-color="#FF2E93" />
+                  <stop offset="100%" stop-color="#5B1FA6" />
+                </linearGradient>
+              </defs>
+              <circle cx="44" cy="44" r="38" fill="url(#sunsetDiscHero)" />
+              <rect x="6" y="47" width="76" height="2.5" fill="#0B0D19" opacity="0.55" />
+              <rect x="6" y="54" width="76" height="3.2" fill="#0B0D19" opacity="0.72" />
+              <rect x="6" y="62" width="76" height="4.4" fill="#0B0D19" opacity="0.88" />
+              <path d="M35 76c1-14 4-25 8-35-6-1-13 1-18 6 4-7 11-11 19-10-4-5-11-7-17-5 6-5 14-5 20 1 1-7 6-12 13-14-4 5-6 10-5 15 6-4 14-3 19 2-6 0-12 1-17 5 6 1 12 5 15 11-6-3-12-4-17-2-3 10-5 20-5 26H35z" fill="#0B0D19" />
+              <circle cx="44" cy="44" r="40" fill="none" stroke="#00F0FF" stroke-width="2.4" stroke-dasharray="188 24" />
+            </svg>
+
+            <div class="cover-eyebrow-stack">
+              <span class="cover-series-tag">VICE COAST · HIGHWAY 66</span>
+              <div class="cover-record-medal" title="历史最高狂飙里程纪录">
+                <svg class="medal-star-svg" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" fill="currentColor" />
+                </svg>
+                <span class="medal-caption">最高纪录</span>
+                <strong class="medal-value font-hud-num" id="start-best-val">0 M</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="cover-title-lockup">
+            <div class="cover-title-line">
+              <h1 class="gta-title" data-text="小黑环游记">小黑环游记</h1>
+              <span class="gta-cn-pill">公路狂飙</span>
+            </div>
+            <p class="gta-en-sub">XIAOHEI : LEONIDA ROAD TRIP</p>
+            <div class="sunset-accent-rule" aria-hidden="true"></div>
+          </div>
+        </div>
       </div>
 
-      <div class="start-bottom-panel">
-        <div class="rules-strip">
-          <div class="rule-item rule-food">
-            <strong>🍔 美食续命</strong>
-            <span>可乐 / 鸡翅 / 汉堡补时间，触发欢呼动作</span>
-          </div>
-          <div class="rule-item rule-ride">
-            <strong>🏍️ 载具无敌</strong>
-            <span>摩托 / 跑车回时间，极速撞飞一切路障</span>
-          </div>
-          <div class="rule-item rule-hazard">
-            <strong>🐕 小心路况</strong>
-            <span>撞上恶犬、坏猫或坑洼会扣时并踉跄险摔</span>
+      <!-- Bottom Compact Asymmetric Launch Dock (Leaves Middle 3D Scene Completely Clear) -->
+      <div class="cover-bottom-dock">
+        <div class="cover-cta-column">
+          <button id="start-btn" class="primary-cta" type="button">
+            <span class="cta-sheen" aria-hidden="true"></span>
+            <span class="cta-content">
+              <svg class="cta-bolt-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M13 2L4 14h7l-2 8 11-12h-7l2-8z" fill="currentColor" />
+              </svg>
+              <span class="cta-cn">点火狂飙</span>
+              <span class="cta-en">START</span>
+            </span>
+          </button>
+          <div class="controls-micro-bar">
+            <span class="key-chip"><kbd>A</kbd><kbd>D</kbd> 变道</span>
+            <span class="key-chip"><kbd>W</kbd><kbd>SPACE</kbd> 跳跃</span>
+            <span class="key-chip"><kbd>S</kbd> 滑铲</span>
+            <span class="key-chip touch-tag">触屏四向滑动</span>
           </div>
         </div>
 
-        <div class="start-actions">
-          <button id="start-btn" class="primary-cta" type="button">点火出发</button>
-          <p class="controls-note">电脑：<b>A/D</b> 或 <b>←/→</b> 变道 · <b>W/↑/空格</b> 跳跃 · <b>S/↓</b> 翻滚 ｜ 手机：<b>上下左右滑屏</b></p>
+        <div class="rules-strip" aria-label="核心狂飙玩法">
+          <div class="rule-capsule rule-food">
+            <div class="rule-icon-box">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 10c0-3.3 3.6-6 8-6s8 2.7 8 6H4zm-1 3h18v2.5c0 .8-.7 1.5-1.5 1.5h-15C3.7 17 3 16.3 3 15.5V13zm2 5.5h14V20c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1.5z" fill="currentColor" />
+              </svg>
+            </div>
+            <div class="rule-copy">
+              <div class="rule-head">
+                <strong>美食续命</strong>
+                <em>+TIME</em>
+              </div>
+              <span>狂炫汉堡可乐鸡翅补时</span>
+            </div>
+          </div>
+
+          <div class="rule-capsule rule-ride">
+            <div class="rule-icon-box">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z" fill="currentColor" />
+              </svg>
+            </div>
+            <div class="rule-copy">
+              <div class="rule-head">
+                <strong>铁骑超跑</strong>
+                <em>NITRO</em>
+              </div>
+              <span>跨上摩托超跑无敌撞障</span>
+            </div>
+          </div>
+
+          <div class="rule-capsule rule-hazard">
+            <div class="rule-icon-box">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z" fill="currentColor" />
+              </svg>
+            </div>
+            <div class="rule-copy">
+              <div class="rule-head">
+                <strong>极限闪避</strong>
+                <em>DODGE</em>
+              </div>
+              <span>跳跃滑铲躲避恶犬坏猫坑洼</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Game Over Screen -->
-    <section id="gameover-screen" class="overlay-screen hidden">
-      <div class="road-card gameover-card">
-        <div class="gameover-header">
-          <span class="shield-badge" id="gameover-badge">时间耗尽 · 旅途打卡</span>
-          <span id="new-record-tag" class="new-record-tag hidden">新纪录！</span>
+    <!-- ==================================================================
+         Pause Overlay (#pause-screen)
+         ================================================================== -->
+    <section id="pause-screen" class="overlay-screen pause-layout hidden">
+      <div class="pause-card">
+        <span class="stamp-pill">PAUSED // 旅途小憩</span>
+        <h2 class="pause-title">引擎待命 · 随时轰油</h2>
+        <button id="resume-btn" class="primary-cta" type="button">
+          <span class="cta-sheen" aria-hidden="true"></span>
+          <span class="cta-content">
+            <span class="cta-cn">继续狂飙</span>
+            <span class="cta-en">RESUME</span>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         Game Over Poster (#gameover-screen) — GTA Leonida Postcard Report
+         ================================================================== -->
+    <section id="gameover-screen" class="overlay-screen gameover-layout hidden">
+      <div class="gameover-poster">
+        <svg class="poster-watermark-svg" viewBox="0 0 120 120" aria-hidden="true">
+          <path d="M48 112c2-20 6-36 12-50-9-2-19 2-26 9 6-10 16-16 28-14-6-7-16-10-25-7 9-7 20-7 29 1 1-10 9-18 19-20-6 7-9 15-7 22 9-6 20-4 28 3-9 0-18 2-25 7 9 2 18 7 22 16-9-4-18-6-25-3-4 14-7 28-7 36H48z" fill="currentColor" />
+        </svg>
+
+        <div class="gameover-top-bar">
+          <span class="stamp-pill" id="gameover-badge">旅途打卡完成 // TIME UP</span>
+          <span id="new-record-tag" class="new-record-tag hidden">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" fill="currentColor" />
+            </svg>
+            <span>刷新纪录 NEW RECORD</span>
+          </span>
         </div>
-        <h2 class="gameover-title">本趟狂飙里程</h2>
-        <div class="final-distance-row">
-          <span id="final-distance" class="final-distance">0</span>
-          <span class="final-unit">米</span>
+
+        <div class="poster-hero-score">
+          <div class="poster-score-caption">LEONIDA HIGHWAY MILEAGE · 本趟狂飙总里程</div>
+          <div class="final-distance-row">
+            <span id="final-distance" class="final-distance font-hud-num">0</span>
+            <span class="final-unit">M <small>米</small></span>
+          </div>
+          <div class="poster-best-line">
+            <span>历史最高里程 BEST RECORD</span>
+            <strong id="gameover-best-val" class="font-hud-num">0 M</strong>
+          </div>
         </div>
 
         <dl class="stats-grid">
-          <div class="stat-box">
-            <dt>抵达路段</dt>
-            <dd id="stat-biome">椰风海岸</dd>
+          <div class="stat-box stat-stage">
+            <dt>
+              <span class="stat-en">STAGE</span>
+              <span>抵达赛段</span>
+            </dt>
+            <dd id="stat-biome" class="font-hud-num">椰风海滨大道</dd>
           </div>
-          <div class="stat-box">
-            <dt>狂炫美食</dt>
-            <dd id="stat-food">0 份</dd>
+          <div class="stat-box stat-feast">
+            <dt>
+              <span class="stat-en">FEAST</span>
+              <span>狂炫美食</span>
+            </dt>
+            <dd id="stat-food" class="font-hud-num">0 份</dd>
           </div>
-          <div class="stat-box">
-            <dt>驾驭载具</dt>
-            <dd id="stat-vehicle">0 次</dd>
+          <div class="stat-box stat-nitro">
+            <dt>
+              <span class="stat-en">NITRO</span>
+              <span>铁骑冲锋</span>
+            </dt>
+            <dd id="stat-vehicle" class="font-hud-num">0 次</dd>
           </div>
-          <div class="stat-box">
-            <dt>踩坑撞宠</dt>
-            <dd id="stat-hits">0 次</dd>
+          <div class="stat-box stat-impact">
+            <dt>
+              <span class="stat-en">DODGE / HIT</span>
+              <span>闪避与踩坑</span>
+            </dt>
+            <dd id="stat-hits" class="font-hud-num">0 次</dd>
           </div>
         </dl>
 
         <div class="gameover-actions">
-          <button id="restart-btn" class="primary-cta" type="button">再飙一趟</button>
+          <button id="restart-btn" class="primary-cta gameover-cta" type="button">
+            <span class="cta-sheen" aria-hidden="true"></span>
+            <span class="cta-content">
+              <svg class="cta-bolt-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M13 2L4 14h7l-2 8 11-12h-7l2-8z" fill="currentColor" />
+              </svg>
+              <span class="cta-cn">再次点火出发</span>
+              <span class="cta-en">RIDE AGAIN</span>
+            </span>
+          </button>
+          <span class="restart-hotkey-tip">按 <kbd>SPACE</kbd> 或 <kbd>ENTER</kbd> 键即刻重返公路</span>
         </div>
       </div>
     </section>
   </div>
 
+  <script type="module" src="./src/ui.js"></script>
   <script type="module" src="./game.js"></script>
 </body>
 </html>

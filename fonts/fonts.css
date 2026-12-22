@@ -1,0 +1,152 @@
+/**
+ * 《小黑环游记：公路狂飙》本地开源游戏字体包 (100% 免外链 / 国内直连零依赖)
+ *
+ * 包含字体（全部为 WOFF2 本地自托管，SIL Open Font License 1.1）：
+ * 1. Russo One (400..900)       - 美式街头重装肌肉感英文主标题
+ * 2. Smiley Sans 得意黑 (Oblique) - 自带 ~7° 前倾动势的中文街头潮酷/竞速展示黑体
+ * 3. Chakra Petch (600/700 + Italic) - 次世代机甲/超跑数字仪表与锐利切角 HUD 字体
+ * 4. Teko (600/700)             - 高纵横比紧凑型时速表/巨型倍率展示字体
+ */
+
+/* ==========================================================================
+   1. Russo One — 街头力量感英文大标题 (覆盖 400-900 避免浏览器合成模糊伪粗体)
+   ========================================================================== */
+@font-face {
+  font-family: 'Russo One';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('./russo-one-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ==========================================================================
+   2. Smiley Sans (得意黑) — 中文街头潮酷斜体大标题 (原生约 7° 竞速前倾角)
+      同时声明 normal 与 italic，防止外层斜体样式导致中文字形二次过度倾斜
+   ========================================================================== */
+@font-face {
+  font-family: 'Smiley Sans';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('./smiley-sans-oblique.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Smiley Sans';
+  font-style: italic;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('./smiley-sans-oblique.woff2') format('woff2');
+}
+
+/* ==========================================================================
+   3. Chakra Petch — 竞速仪表数字与几何切角 HUD 字体 (600 / 700 / Italic)
+   ========================================================================== */
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./chakra-petch-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./chakra-petch-600-italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./chakra-petch-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./chakra-petch-700-italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ==========================================================================
+   4. Teko — 超紧凑高纵横比巨幅时速/排位数字字体 (600 / 700)
+   ========================================================================== */
+@font-face {
+  font-family: 'Teko';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./teko-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Teko';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./teko-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ==========================================================================
+   5. 核心字体 CSS 变量令牌 (Design Tokens)
+   ========================================================================== */
+:root {
+  /* 主视觉大标题 / 关卡横幅 / 连击爆字 / 核心开跑 CTA：英文走 Russo One，中文无缝落入自带前倾动势的得意黑 */
+  --font-display: 'Russo One', 'Smiley Sans', 'Chakra Petch', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei UI', sans-serif;
+
+  /* 竞速仪表数字 / 实时分数 / 时速 KM/H / 倍率 ×N / 倒计时：几何切角等宽感数字 */
+  --font-hud-num: 'Chakra Petch', 'Teko', 'Smiley Sans', 'SF Pro Display',
+    'Segoe UI', sans-serif;
+
+  /* 清晰易读的界面功能文字 / 辅助微标签 / 按键提示 / 弹窗正文：英文微标签走 Chakra Petch，中文小字保持锐利清晰 */
+  --font-ui: 'Chakra Petch', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'HarmonyOS Sans SC', 'Hiragino Sans GB', 'Microsoft YaHei UI',
+    'Noto Sans SC', sans-serif;
+
+  /* 扩展令牌：巨型窄体时速读数或名次角标可选 */
+  --font-hud-condensed: 'Teko', 'Chakra Petch', 'Smiley Sans', sans-serif;
+}
+
+/* 按需挂载工具类（不污染全局标签） */
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+.font-hud-num {
+  font-family: var(--font-hud-num);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+
+.font-ui {
+  font-family: var(--font-ui);
+}

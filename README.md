@@ -1,30 +1,33 @@
-# 小黑环游记：公路狂飙 (Xiaohei Road Trip Runner)
+# 小黑环游记：公路狂飙 (XIAOHEI : LEONIDA ROAD TRIP)
 
-一款基于 **Three.js (WebGL)** 打造的《地铁跑酷》风格网页端 3D 限时跑酷游戏，直接托管于 **GitHub Pages**，支持电脑键盘与手机触屏即点即玩。
+基于 **Three.js (WebGL2 HDR + UnrealBloom + PMREM 环境反射)** 打造的 **GTA 6 (Vice City / Leonida 海滨大道) 美学风格** 网页端 3D 限时跑酷竞速游戏。直接托管于 **GitHub Pages**，100% 本地化打包（含中英文游戏字体、后处理管线与 39 个 3D `.glb` 模型，零外链 CDN 阻塞），支持电脑键盘与手机触屏即开即玩。
 
-## 故事与核心玩法
+- **在线畅玩地址**：https://crazygoudanli.github.io/xiaohei-runner/
 
-主人公 **“小黑”** 性格豪迈，平时喜欢到处旅游，偶尔骑上爱车摩托在公路上兜风。
+## 次世代重制亮点
 
-1. **限时冲刺更远里程**：开局自带 `45.0s` 旅途倒计时，小黑自动向前奔跑，随距离推进依次穿越 **G66 椰风阳光海岸 → G318 落日红岩峡谷 → N88 霓虹小镇夜市**。
-2. **补给美食续命**：沿途可拾取 **冰爽可乐 (+4.0s)**、**豪迈烤鸡翅 (+5.0s)**、**双层大汉堡 (+6.5s)**，连续拾取享有连吃加成，并触发小黑**振臂跳跃欢呼**动作。
-3. **载具无敌狂飙**：沿途刷新 **摩托车 (+6.0s)** 与 **敞篷跑车 (+8.0s)**，拾取后恢复时间并进入**高速无敌冲刺状态**，可直接将拦路障碍撞飞并获得额外里程奖励。
-4. **拦路危机扣时**：公路上会出现奔袭的**恶犬**、横穿车道的**坏猫咪**以及**路面坑洼/施工路障**；未避开或未跳过将扣减 `-6.0s` 时间，并触发小黑**踉跄险些摔倒**的动作反馈。
+1. **GTA 6 迈阿密海滨光影与高密度立体世界**：
+   - **程序化多赛段 HDRI 环境反射 (`PMREMGenerator`) + `UnrealBloomPass` 电影级辉光 + 边缘速度色散**。
+   - **三大动态过渡赛段**：**G66 迈阿密海滨黄金晚霞**（巨型落日、体积流云、24K 碎金波光 Gerstner 海浪）→ **G318 66号红岩烈日峡谷** → **N88 霓虹不夜城午夜大道**（闪烁星空弯月、霓虹海面反射与亮灯酒店群）。
+   - **立体海岸街区与天际线**：`1024×1024` 湿润水洼镜面反光柏油高速公路、发光猫眼道钉、Art-Deco 装饰艺术度假酒店与雕花阳台、双排随风摇曳皇家椰林、街边停靠迈阿密巡逻警车/出租车/跑车、每 90 米跨路高速龙门架，以及远海海湾 30 栋发光 **Vice City 摩天大楼天际线**。
+2. **主角“小黑” 7 组骨骼动作与 PBR 精修**：
+   - 无缝焊接减面 + 18K 金丝眼镜/耳环高光材质，内置 `Idle`、`Run`、`Jump`、`Slide`（贴地滑铲）、`Cheer`（高举双臂振臂欢呼）、`Stumble`（踉跄险摔）、`RideMoto`（跨骑驾驶）7 组骨骼动画。
+3. **四向立体跑酷 + 极限擦肩 + 铁骑超跑无敌狂飙**：
+   - **美食续命**：可乐 (`+4.0s`)、豪迈烤鸡翅 (`+5.0s`)、双层大汉堡 (`+6.5s`) 及跨越障碍上空的**抛物线美食彩虹桥**，触发小黑欢呼与星芒爆发。
+   - **载具氮气过载**：全息底座刷新 **巡航重机 (`+6.0s`)** 与 **敞篷超跑 (`+8.0s`)**，配备清漆车漆、氙气前大灯、**贯穿式发光尾灯长曝光流光拉丝**与**马赫激波氮气尾焰**，无敌撞飞一切拦路障碍并触发 `40ms` 微顿帧打击感！
+   - **立体危机与极限擦肩 (`⚡ +1.2s`)**：迎面猛扑的骨骼动画**恶犬**、跨道跳跃巡逻的**坏猫咪**、**塌陷路面深坑**，以及必须按 `S / ↓` 贴地滑铲钻过的**高架限高警示横梁**；惊险擦肩闪避可额外赢得 `+1.2s` 时间奖励！
+4. **五轨 Synthwave 合成器配乐与 V-Twin / V8 随速声浪**：
+   - Web Audio 高精度 Lookahead 调度器 + 1.6s 立体声卷积混响 + 乒乓延迟，实时演绎五轨迈阿密日落 Synthwave 动态变速配乐；搭配哈雷 45° V-Twin 双缸与十字曲轴 V8 涡轮泄压随速引擎声浪。
+5. **本地开源竞速字体与 GTA 斜切霓虹 UI**：
+   - 内嵌开源简体中文斜体黑体 **得意黑 (Smiley Sans)** + `Russo One` + `Chakra Petch` + `Teko`，非对称杂志封面布局、五格反应堆倒计时、六档变色数字时速表与海报级战绩结算页。
 
 ## 操作方式
 
-- **电脑端**：`A / D` 或 `← / →` 左右变道 · `W / ↑ / 空格` 跳跃 · `S / ↓` 俯冲快速落地与翻滚
-- **手机端**：左右滑动变道 · 上滑跳跃 · 下滑俯冲翻滚
+- **电脑端**：`A / D` 或 `← / →` 变道 · `W / ↑ / 空格` 跳跃 · `S / ↓` 贴地滑铲 / 空中快速俯冲 · `P / Esc` 暂停
+- **手机端**：屏幕左右滑动变道 · 上滑跳跃 · 下滑贴地滑铲
 
-## 开源 3D 模型资产来源与致谢 (Credits)
+## 开源资产与字体致谢 (Credits)
 
-- **主角“小黑” (`models/xiaohei.glb`)**：由用户提供的角色原始模型经 Blender 网格缝合减面、贴图压缩与人形骨骼绑定动作烘焙生成（含 `Idle`、`Run`、`Jump`、`Cheer`、`Stumble`、`RideMoto` 六组骨骼动画）。
-- **补给食物 (`cola.glb`, `burger.glb`, `turkey.glb`, `chicken_wing.glb`)**：
-  - [Kenney Food Kit v1.2](https://kenney.nl/assets/food-kit) — **CC0 1.0 Public Domain**
-  - CodePawl 3D Atlas (`jam-ready-assets`) — **CC0 1.0 Public Domain**
-- **载具与路障 (`motorcycle.glb`, `car_sports.glb`, `car_convertible.glb`, `barrier.glb`, `cone.glb`)**：
-  - [Kenney Starter Kit Racing](https://github.com/KenneyNL/Starter-Kit-Racing) / [Kenney Car Kit](https://kenney.nl/assets/car-kit) / [Kenney City Kit (Roads)](https://kenney.nl/assets/city-kit-roads) — **CC0 1.0 Public Domain**
-- **动物与旅途场景资产 (`dog_husky.glb`, `dog_wolf.glb`, `pothole_pit.glb`, `palm_tree.glb`, `autumn_tree.glb`, `green_tree.glb`, `rock.glb`, `streetlight.glb`, `road_sign.glb`, `shop_building.glb`, `bad_cat.glb`, `calico_cat.glb`)**：
-  - [Quaternius Low-Poly & Animated Animal Packs](https://quaternius.com/) — **CC0 1.0 Public Domain**
-  - Open Low-Poly Pet Models (`ir-engine-assets-basic`) — Open-source free 3D assets
-- **3D 渲染引擎**：[Three.js r170](https://threejs.org/) — **MIT License**
+- **3D 场景、载具、食物与动物模型**：[Kenney.nl](https://kenney.nl/) (CC0 1.0)、[KayKit](https://kaylousberg.itch.io/) (CC0 1.0)、[Quaternius](https://quaternius.com/) (CC0 1.0)、CodePawl 3D Atlas (CC0 1.0) 及 Open Low-Poly Pet Models。
+- **开源字体**：[得意黑 Smiley Sans](https://github.com/atelier-anchor/smiley-sans) (OFL-1.1)、`Russo One` / `Chakra Petch` / `Teko` (OFL-1.1)。
+- **渲染引擎**：[Three.js r170](https://threejs.org/) (MIT License)。
