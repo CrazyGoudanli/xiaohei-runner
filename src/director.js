@@ -87,8 +87,8 @@ export const HAZARD_SPECS = Object.freeze({
     jumpClearanceY: 0.70,
     canJumpOver: true,
     canSlideUnder: false,
-    baseVz: 4.5,
-    lungeVz: 9.4,
+    baseVz: 2.0,
+    lungeVz: 3.8,
     penaltyTime: 6.0,
     label: "🐕 拦路恶犬！-6.0s",
   },
@@ -1357,7 +1357,7 @@ export class Director {
       }
     }
 
-    const baseGap = 15.0 + Math.min(8.5, Math.max(0, speed - this.baseSpeed) * 0.48);
+    const baseGap = 17.5 + Math.min(8.5, Math.max(0, speed - this.baseSpeed) * 0.52);
     this.nextWaveZ -= baseGap + extraSpan;
   }
 
@@ -1399,7 +1399,7 @@ export class Director {
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i];
       e.prevZ = e.z;
-      e.phase += dt * 3.4;
+      e.phase += dt * 2.55;
 
       // 1. Update Category-Specific Motion & Visuals
       if (e.category === "food") {

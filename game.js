@@ -17,13 +17,13 @@ import { CameraRig } from "./src/camera_rig.js";
 // ============================================================================
 const INITIAL_TIME = 45.0;
 const MAX_TIME = 60.0;
-const BASE_SPEED = 16.0;
-const MAX_RUN_SPEED = 27.5;
-const MOTO_SPEED = 36.0;
-const CAR_SPEED = 41.0;
-const GRAVITY = -31.5;
-const JUMP_VELOCITY = 11.6;
-const SLIDE_DURATION = 0.62;
+const BASE_SPEED = 11.0;
+const MAX_RUN_SPEED = 18.5;
+const MOTO_SPEED = 22.5;
+const CAR_SPEED = 25.5;
+const GRAVITY = -28.0;
+const JUMP_VELOCITY = 11.2;
+const SLIDE_DURATION = 0.76;
 const BIOME_LENGTH_M = 450;
 
 const CORE_MODEL_MANIFEST = {
@@ -572,7 +572,7 @@ function startGame() {
   playerGroup.rotation.set(0, 0, 0);
   heroKeyLight.intensity = 0.25;
 
-  director.reset(-25, 9, state);
+  director.reset(-32, 8, state);
   cameraRig.setMode("playing");
   playBaseAnim("Run", 0.12);
 
@@ -716,7 +716,7 @@ function syncHud() {
     biomeName: curBiome.name,
     distance: state.distance,
     bestDistance: Math.max(bestDistance, state.distance),
-    speedKmh: Math.round(state.speed * 4.7),
+    speedKmh: Math.round(state.speed * 5.8),
     timeRemaining: state.timeRemaining,
     initialTime: INITIAL_TIME,
     combo: state.combo,
@@ -781,8 +781,8 @@ function updateSimulation(rawDt) {
     xiaoheiWrap.rotation.y = Math.PI;
   }
 
-  // 2. Speed Curve & Countdown Reactor Progression
-  const targetBaseSpeed = Math.min(MAX_RUN_SPEED, BASE_SPEED + state.distance * 0.0058);
+  // 2. Speed Curve & Countdown Reactor Progression (comfortable reaction pacing)
+  const targetBaseSpeed = Math.min(MAX_RUN_SPEED, BASE_SPEED + state.distance * 0.0028);
   let targetSpeed = targetBaseSpeed;
   if (state.vehicleType === "motorcycle") targetSpeed = MOTO_SPEED;
   else if (state.vehicleType === "car") targetSpeed = CAR_SPEED;
@@ -924,7 +924,7 @@ function updateSimulation(rawDt) {
 
   if (xiaoheiMixer) {
     if (activeBaseAction === xiaoheiActions.Run) {
-      activeBaseAction.timeScale = 0.96 + (state.speed - BASE_SPEED) * 0.036;
+      activeBaseAction.timeScale = 0.88 + (state.speed - BASE_SPEED) * 0.034;
     } else if (activeBaseAction) {
       activeBaseAction.timeScale = 1.0;
     }
@@ -1079,7 +1079,8 @@ async function boot() {
   setupPlayerAndMounts();
   world = createHighwayWorld(scene, spawnNormalizedModel, ENV_MODELS);
   if (world && world.roadMesh && world.roadMesh.material) {
-    world.roadMesh.material.envMapIntensity = 0.42;
+    world.roadMesh.material.envMapIntensity = 0.06;
+    world.roadMesh.material.metalness = 0.0;
     world.roadMesh.material.needsUpdate = true;
   }
   syncAtmosphereLights(0.016, 0, 0, 0);

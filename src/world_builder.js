@@ -235,56 +235,51 @@ function createWetHighwayPBRTextures(repeatsZ) {
         continue;
       }
 
-      // 2. Asphalt Base + Weathered Tire Tracks + Sea-Spray Puddles
+      // 2. Clean Dry Matte Asphalt Base + Subtle Weathered Tire Tracks (No Water Puddles / No Glare!)
       const wear = tireWearX[x];
-      const puddleScore = fbmPuddle + puddleBiasX[x] - 0.11;
-      const deepPuddle = smoothstep(0.54, 0.65, puddleScore);
-      const dampHalo = smoothstep(0.42, 0.56, puddleScore);
+      const deepPuddle = 0.0;
+      const dampHalo = 0.0;
 
-      const sparkle = grain1 > 0.94 ? 22 : 0;
-      let baseVal = 37 + (fbmMacro - 0.5) * 11 + (grain - 0.5) * 19 + sparkle;
-      baseVal *= 1.0 - wear * 0.15;
-      const wetDarken = 1.0 - dampHalo * 0.22 - deepPuddle * 0.14;
+      const sparkle = grain1 > 0.95 ? 14 : 0;
+      let baseVal = 35 + (fbmMacro - 0.5) * 9 + (grain - 0.5) * 16 + sparkle;
+      baseVal *= 1.0 - wear * 0.12;
 
-      let r = baseVal * wetDarken;
-      let g = (baseVal + 2.2) * wetDarken;
-      let b = (baseVal + 6.8 + deepPuddle * 4.0) * wetDarken;
+      let r = baseVal;
+      let g = baseVal + 2.0;
+      let b = baseVal + 5.5;
 
-      const dust = sandDustX[x] * (1.0 - deepPuddle * 0.7) * fbmMacro;
+      const dust = sandDustX[x] * fbmMacro;
       if (dust > 0.01) {
-        r = lerp(r, 188, dust * 0.55);
-        g = lerp(g, 162, dust * 0.55);
-        b = lerp(b, 118, dust * 0.55);
+        r = lerp(r, 172, dust * 0.38);
+        g = lerp(g, 148, dust * 0.38);
+        b = lerp(b, 112, dust * 0.38);
       }
 
-      // Dry asphalt roughness ~0.78, worn tire tracks ~0.55, puddles ~0.115
-      let rough = 0.78 - wear * 0.21 + (grain - 0.5) * 0.09;
-      rough = lerp(rough, 0.30, dampHalo);
-      rough = lerp(rough, 0.115, deepPuddle);
+      // High matte roughness (~0.90) so asphalt never reflects blinding sky/sun glare over Xiaohei
+      let rough = 0.91 - wear * 0.05 + (grain - 0.5) * 0.05;
 
-      let h = 0.42 + (grain - 0.5) * 0.34 + (fbmMacro - 0.5) * 0.12;
-      h = lerp(h, 0.46, deepPuddle * 0.96);
+      let h = 0.42 + (grain - 0.5) * 0.32 + (fbmMacro - 0.5) * 0.10;
 
-      // 3. Double Amber-Yellow Edge Lines + Reflective White Dashed Lane Dividers
+      // 3. Double Amber-Yellow Edge Lines + Crisp White Dashed Lane Dividers
       const isLeftDoubleYellow = (x >= 142 && x <= 149) || (x >= 155 && x <= 162);
       const isRightDoubleYellow = (x >= 862 && x <= 869) || (x >= 875 && x <= 882);
       const isWhiteDivider = inWhiteDash && ((x >= 392 && x <= 401) || (x >= 623 && x <= 632));
 
       if (isLeftDoubleYellow || isRightDoubleYellow) {
         const paintWear = smoothstep(0.22, 0.75, fbmMacro * 0.7 + grain2 * 0.5);
-        r = lerp(195, 255, paintWear) * (1.0 - deepPuddle * 0.12);
-        g = lerp(136, 186, paintWear) * (1.0 - deepPuddle * 0.12);
-        b = lerp(18, 22, paintWear);
-        rough = lerp(0.38, 0.12, deepPuddle);
-        h = lerp(0.64 + grain1 * 0.06, 0.48, deepPuddle);
+        r = lerp(205, 255, paintWear);
+        g = lerp(144, 190, paintWear);
+        b = lerp(18, 24, paintWear);
+        rough = 0.80;
+        h = 0.64 + grain1 * 0.05;
       } else if (isWhiteDivider) {
         const paintWear = smoothstep(0.18, 0.72, fbmMacro * 0.65 + grain2 * 0.55);
-        const pw = lerp(192, 246, paintWear) * (1.0 - deepPuddle * 0.1);
+        const pw = lerp(202, 248, paintWear);
         r = pw;
         g = pw + 2;
         b = Math.min(255, pw + 6);
-        rough = lerp(0.36, 0.12, deepPuddle);
-        h = lerp(0.66 + grain1 * 0.06, 0.48, deepPuddle);
+        rough = 0.78;
+        h = 0.66 + grain1 * 0.05;
       }
 
       dA[p4] = Math.max(0, Math.min(255, r));
@@ -311,11 +306,11 @@ function createWetHighwayPBRTextures(repeatsZ) {
       for (let w = -1; w <= 1; w++) {
         const idx = y * SIZE + (px + w);
         const p4 = idx * 4;
-        dA[p4] = Math.round(dA[p4] * 0.68);
-        dA[p4 + 1] = Math.round(dA[p4 + 1] * 0.68);
-        dA[p4 + 2] = Math.round(dA[p4 + 2] * 0.70);
-        dR[p4] = dR[p4 + 1] = dR[p4 + 2] = Math.min(dR[p4], 68);
-        heightField[idx] *= 0.88;
+        dA[p4] = Math.round(dA[p4] * 0.76);
+        dA[p4 + 1] = Math.round(dA[p4 + 1] * 0.76);
+        dA[p4 + 2] = Math.round(dA[p4 + 2] * 0.78);
+        dR[p4] = dR[p4 + 1] = dR[p4 + 2] = 228;
+        heightField[idx] *= 0.96;
       }
     }
   }
@@ -1057,10 +1052,10 @@ export function createHighwayWorld(scene, spawnModelFn, envManifest = {}) {
     map: roadTextures.albedo,
     roughnessMap: roadTextures.roughness,
     normalMap: roadTextures.normal,
-    normalScale: new THREE.Vector2(0.52, 0.52),
+    normalScale: new THREE.Vector2(0.35, 0.35),
     roughness: 1.0,
-    metalness: 0.08,
-    envMapIntensity: 1.55,
+    metalness: 0.0,
+    envMapIntensity: 0.06,
   });
 
   const roadMesh = new THREE.Mesh(
