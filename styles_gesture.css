@@ -1,0 +1,1010 @@
+/* ==========================================================================
+   《小黑环游记：公路狂飙》— GTA 6 Leonida Neon Motion Radar HUD (体感操控系统)
+   Seamless Extension of ./styles.css · Skewed Vice Blades · Zero SaaS Rounded Boxes
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Cover Screen Launch Row & Motion Toggle Button (#cover-gesture-btn)
+      Sits cleanly alongside #start-btn inside .cover-cta-column so
+      .cover-bottom-dock stays razor-low and NEVER obscures 3D Xiaohei or Moto!
+   -------------------------------------------------------------------------- */
+.cover-cta-column:has(#cover-gesture-btn) {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: stretch;
+  gap: 10px 16px;
+}
+
+.cover-cta-column:has(#cover-gesture-btn) > .controls-micro-bar {
+  grid-column: 1 / -1;
+}
+
+.cover-gesture-btn {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  pointer-events: auto;
+  min-width: 214px;
+  padding: 8px 18px 8px 16px;
+  transform: skewX(-11deg);
+  border: none;
+  border-left: 3.5px solid rgba(0, 240, 255, 0.72);
+  border-top: 1px solid rgba(0, 240, 255, 0.32);
+  border-bottom: 2px solid rgba(255, 46, 147, 0.55);
+  background: linear-gradient(
+    128deg,
+    rgba(11, 13, 25, 0.92) 0%,
+    rgba(20, 25, 50, 0.86) 62%,
+    rgba(30, 16, 48, 0.84) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--vc-text-primary, #fff9f2);
+  box-shadow:
+    4px 4px 0 rgba(0, 240, 255, 0.38),
+    0 12px 28px rgba(6, 8, 18, 0.62);
+  transition:
+    transform 0.14s var(--ease-velocity, cubic-bezier(0.16, 1, 0.3, 1)),
+    box-shadow 0.18s var(--ease-velocity, cubic-bezier(0.16, 1, 0.3, 1)),
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.cover-gesture-btn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    var(--vc-miami-cyan, #00f0ff),
+    rgba(255, 46, 147, 0.7),
+    transparent
+  );
+  opacity: 0.75;
+}
+
+.cover-gesture-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(0, 240, 255, 0.22) 50%,
+    transparent 76%
+  );
+  transform: translateX(-135%);
+  transition: transform 0.55s ease;
+}
+
+.cover-gesture-btn:hover .cover-gesture-sheen {
+  transform: translateX(135%);
+}
+
+.cover-gesture-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 100%;
+  transform: skewX(11deg);
+}
+
+.cover-gesture-icon-wrap {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 240, 255, 0.1);
+  border-left: 2px solid var(--vc-miami-cyan, #00f0ff);
+  color: var(--vc-miami-cyan, #00f0ff);
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gesture-cam-hand-svg {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.45));
+}
+
+.cover-gesture-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.cover-gesture-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.cover-gesture-cn {
+  font-family: var(--font-display, "Russo One", "Smiley Sans", sans-serif);
+  font-size: 1.06rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1.05;
+  color: var(--vc-text-primary, #fff9f2);
+  text-shadow: 0 2px 0 var(--vc-asphalt-deep, #0b0d19);
+}
+
+.cover-gesture-en {
+  font-family: var(--font-hud-num, "Chakra Petch", sans-serif);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: var(--vc-miami-cyan, #00f0ff);
+}
+
+.cover-gesture-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1.5px 8px;
+  transform: skewX(-9deg);
+  background: rgba(255, 249, 242, 0.08);
+  font-family: var(--font-hud-num, "Chakra Petch", sans-serif);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--vc-text-muted, #b2bce0);
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cover-gesture-badge::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.cover-gesture-btn:hover {
+  transform: skewX(-11deg) translate(2px, -2px);
+  border-left-color: var(--vc-miami-cyan, #00f0ff);
+  border-bottom-color: var(--vc-neon-pink, #ff2e93);
+  box-shadow:
+    5px 5px 0 var(--vc-miami-cyan, #00f0ff),
+    0 16px 34px rgba(0, 240, 255, 0.28);
+}
+
+.cover-gesture-btn:active {
+  transform: skewX(-11deg) translate(3px, 2px);
+}
+
+.cover-gesture-btn:focus-visible,
+.motion-ctrl-btn:focus-visible,
+.motion-sens-btn:focus-visible,
+.motion-retry-btn:focus-visible {
+  outline: 2px solid var(--vc-miami-cyan, #00f0ff);
+  outline-offset: 3px;
+}
+
+/* Active Vice Cyber-Neon Pulse State */
+.cover-gesture-btn[data-active="true"] {
+  border-left-color: var(--vc-miami-cyan, #00f0ff);
+  border-top-color: rgba(0, 240, 255, 0.85);
+  border-bottom-color: var(--vc-neon-pink, #ff2e93);
+  background: linear-gradient(
+    125deg,
+    rgba(6, 26, 44, 0.94) 0%,
+    rgba(22, 18, 52, 0.92) 55%,
+    rgba(46, 12, 48, 0.9) 100%
+  );
+  animation: coverGestureNeonPulse 1.65s ease-in-out infinite alternate;
+}
+
+.cover-gesture-btn[data-active="true"] .cover-gesture-icon-wrap {
+  background: rgba(0, 240, 255, 0.2);
+  color: #e6feff;
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.45);
+}
+
+.cover-gesture-btn[data-active="true"] .cover-gesture-badge {
+  background: linear-gradient(90deg, rgba(0, 240, 255, 0.22), rgba(255, 46, 147, 0.22));
+  border-left-color: var(--vc-ocean-teal, #00f5a0);
+  color: #dcfff4;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.28);
+}
+
+.cover-gesture-btn[data-status="loading"] .cover-gesture-badge {
+  border-left-color: var(--vc-sunset-gold, #ffb800);
+  color: var(--vc-sunset-gold, #ffb800);
+}
+
+.cover-gesture-btn[data-status="error"] {
+  border-left-color: var(--vc-danger-red, #ff2a4b);
+  border-bottom-color: var(--vc-danger-red, #ff2a4b);
+}
+
+.cover-gesture-btn[data-status="error"] .cover-gesture-badge {
+  background: rgba(255, 42, 75, 0.18);
+  border-left-color: var(--vc-danger-red, #ff2a4b);
+  color: #ff8da1;
+}
+
+@keyframes coverGestureNeonPulse {
+  from {
+    box-shadow:
+      4px 4px 0 var(--vc-neon-pink, #ff2e93),
+      0 0 16px rgba(0, 240, 255, 0.42),
+      0 12px 28px rgba(6, 8, 18, 0.7);
+  }
+  to {
+    box-shadow:
+      5px 5px 0 var(--vc-miami-cyan, #00f0ff),
+      0 0 28px rgba(255, 46, 147, 0.62),
+      0 0 18px rgba(0, 240, 255, 0.65);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Top-Right HUD Motion Button (#hud-gesture-btn)
+      Matches .icon-btn geometry (42×38, skewX(-10deg)) + live diamond dot
+   -------------------------------------------------------------------------- */
+.hud-gesture-btn {
+  position: relative;
+}
+
+.hud-gesture-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  transform: skewX(var(--skew-race-inv, 10deg)) rotate(45deg);
+  background: rgba(178, 188, 224, 0.38);
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hud-gesture-btn[data-active="true"] {
+  background: linear-gradient(135deg, rgba(8, 28, 48, 0.92), rgba(28, 14, 48, 0.88));
+  border-bottom-color: var(--vc-miami-cyan, #00f0ff);
+  color: var(--vc-miami-cyan, #00f0ff);
+  box-shadow:
+    2px 2px 0 rgba(255, 46, 147, 0.75),
+    0 0 18px rgba(0, 240, 255, 0.45);
+}
+
+.hud-gesture-btn[data-active="true"] .hud-gesture-dot {
+  background: var(--vc-miami-cyan, #00f0ff);
+  box-shadow: 0 0 9px var(--vc-miami-cyan, #00f0ff);
+}
+
+.hud-gesture-btn[data-active="true"][data-status="locked"] .hud-gesture-dot {
+  background: var(--vc-ocean-teal, #00f5a0);
+  box-shadow: 0 0 10px var(--vc-ocean-teal, #00f5a0);
+}
+
+.hud-gesture-btn[data-active="true"][data-status="loading"] .hud-gesture-dot,
+.hud-gesture-btn[data-active="true"][data-status="searching"] .hud-gesture-dot {
+  background: var(--vc-sunset-gold, #ffb800);
+  box-shadow: 0 0 9px var(--vc-sunset-gold, #ffb800);
+}
+
+.hud-gesture-btn[data-status="error"] {
+  border-bottom-color: var(--vc-danger-red, #ff2a4b);
+  color: #ff6e88;
+}
+
+.hud-gesture-btn[data-status="error"] .hud-gesture-dot {
+  background: var(--vc-danger-red, #ff2a4b);
+  box-shadow: 0 0 9px var(--vc-danger-red, #ff2a4b);
+}
+
+/* --------------------------------------------------------------------------
+   3. PIP Motion Radar Pod (#motion-radar-pod)
+      Gameplay default: Bottom-Left (left: 22px; bottom: 22px; z-index: 45)
+      Title Screen: Auto-docks Top-Right so .cover-bottom-dock & 3D heroes
+      stay 100% clear!
+   -------------------------------------------------------------------------- */
+.motion-radar-pod {
+  position: fixed;
+  left: 22px;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  top: auto;
+  right: auto;
+  z-index: 45;
+  width: 256px;
+  padding: 4px;
+  pointer-events: auto;
+  background: linear-gradient(
+    145deg,
+    rgba(11, 13, 25, 0.94) 0%,
+    rgba(18, 22, 44, 0.92) 65%,
+    rgba(26, 14, 42, 0.92) 100%
+  );
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-left: 3.5px solid var(--vc-miami-cyan, #00f0ff);
+  border-top: 1px solid rgba(0, 240, 255, 0.45);
+  border-right: 1px solid rgba(255, 46, 147, 0.35);
+  border-bottom: 2px solid var(--vc-neon-pink, #ff2e93);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% 100%,
+    12px 100%,
+    0 calc(100% - 12px)
+  );
+  box-shadow:
+    0 18px 42px rgba(4, 6, 16, 0.78),
+    0 0 24px rgba(0, 240, 255, 0.22);
+  animation: radarPodSnapIn 0.24s var(--ease-velocity, cubic-bezier(0.16, 1, 0.3, 1));
+  transition:
+    width 0.2s var(--ease-velocity, cubic-bezier(0.16, 1, 0.3, 1)),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+@keyframes radarPodSnapIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Cover / Start Screen Auto-Dock:
+   Top-Right is open sunset sky — zero overlap with #start-btn (bottom-left),
+   .rules-strip (bottom-right), .cover-brand-cluster (top-left), or 3D Xiaohei/Moto! */
+.motion-radar-pod[data-screen="title"] {
+  left: auto;
+  bottom: auto;
+  top: max(22px, env(safe-area-inset-top));
+  right: clamp(18px, 3vw, 38px);
+}
+
+.motion-radar-pod[data-status="locked"] {
+  border-left-color: var(--vc-ocean-teal, #00f5a0);
+  box-shadow:
+    0 18px 42px rgba(4, 6, 16, 0.78),
+    0 0 26px rgba(0, 245, 160, 0.26);
+}
+
+.motion-radar-pod[data-status="searching"],
+.motion-radar-pod[data-status="loading"] {
+  border-left-color: var(--vc-sunset-gold, #ffb800);
+}
+
+.motion-radar-pod[data-status="error"] {
+  border-left-color: var(--vc-danger-red, #ff2a4b);
+  border-bottom-color: var(--vc-danger-red, #ff2a4b);
+  box-shadow:
+    0 18px 42px rgba(4, 6, 16, 0.82),
+    0 0 26px rgba(255, 42, 75, 0.32);
+}
+
+/* --------------------------------------------------------------------------
+   Top Telemetry Strip (Two-Row Micro Cockpit Header — Zero Truncation)
+   -------------------------------------------------------------------------- */
+.motion-telemetry-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 5px 5px;
+  background: linear-gradient(90deg, rgba(0, 240, 255, 0.08), rgba(255, 46, 147, 0.05), transparent);
+}
+
+.motion-telemetry-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.motion-status-cluster {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.motion-status-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  background: var(--vc-text-muted, #b2bce0);
+  box-shadow: 0 0 6px currentColor;
+}
+
+.motion-radar-pod[data-status="loading"] .motion-status-dot,
+.motion-radar-pod[data-status="searching"] .motion-status-dot {
+  background: var(--vc-sunset-gold, #ffb800);
+  box-shadow: 0 0 10px var(--vc-sunset-gold, #ffb800);
+  animation: radarBeaconBlink 0.72s ease-in-out infinite alternate;
+}
+
+.motion-radar-pod[data-status="locked"] .motion-status-dot {
+  background: var(--vc-ocean-teal, #00f5a0);
+  box-shadow: 0 0 11px var(--vc-ocean-teal, #00f5a0);
+}
+
+.motion-radar-pod[data-status="error"] .motion-status-dot {
+  background: var(--vc-danger-red, #ff2a4b);
+  box-shadow: 0 0 10px var(--vc-danger-red, #ff2a4b);
+}
+
+@keyframes radarBeaconBlink {
+  from {
+    opacity: 0.42;
+    transform: rotate(45deg) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(45deg) scale(1.12);
+  }
+}
+
+.motion-status-text {
+  font-family: var(--font-ui, "Chakra Petch", sans-serif);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--vc-text-primary, #fff9f2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.motion-radar-pod[data-status="locked"] .motion-status-text {
+  color: #d8fff2;
+  text-shadow: 0 0 10px rgba(0, 245, 160, 0.35);
+}
+
+.motion-radar-pod[data-status="error"] .motion-status-text {
+  color: #ff94a6;
+}
+
+.motion-window-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.motion-ctrl-btn {
+  cursor: pointer;
+  pointer-events: auto;
+  width: 22px;
+  height: 20px;
+  border: none;
+  transform: skewX(-10deg);
+  background: rgba(255, 249, 242, 0.08);
+  border-bottom: 1.5px solid rgba(0, 240, 255, 0.45);
+  color: var(--vc-text-muted, #b2bce0);
+  font-family: var(--font-hud-num, "Chakra Petch", sans-serif);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.motion-ctrl-btn > span,
+.motion-ctrl-btn > svg {
+  transform: skewX(10deg);
+}
+
+.motion-ctrl-btn:hover {
+  background: rgba(0, 240, 255, 0.2);
+  color: var(--vc-text-primary, #fff9f2);
+  border-bottom-color: var(--vc-miami-cyan, #00f0ff);
+}
+
+.motion-close-btn:hover {
+  background: rgba(255, 42, 75, 0.28);
+  border-bottom-color: var(--vc-danger-red, #ff2a4b);
+  color: #ffd6de;
+}
+
+.motion-telemetry-row-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.motion-radar-callsign {
+  font-family: var(--font-hud-num, "Chakra Petch", sans-serif);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: rgba(0, 240, 255, 0.72);
+}
+
+.motion-sens-btn {
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 2px 9px;
+  border: none;
+  transform: skewX(-10deg);
+  background: rgba(0, 240, 255, 0.12);
+  border-left: 2px solid var(--vc-miami-cyan, #00f0ff);
+  color: var(--vc-miami-cyan, #00f0ff);
+  font-family: var(--font-hud-num, "Chakra Petch", sans-serif);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.motion-sens-btn > span {
+  display: inline-block;
+  transform: skewX(10deg);
+}
+
+.motion-sens-btn:hover {
+  background: rgba(0, 240, 255, 0.24);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
+.motion-sens-btn[data-sensitivity="high"] {
+  background: rgba(255, 46, 147, 0.18);
+  border-left-color: var(--vc-neon-pink, #ff2e93);
+  color: #ff92c7;
+}
+
+.motion-sens-btn[data-sensitivity="low"] {
+  background: rgba(255, 184, 0, 0.16);
+  border-left-color: var(--vc-sunset-gold, #ffb800);
+  color: var(--vc-sunset-gold, #ffb800);
+}
+
+/* --------------------------------------------------------------------------
+   Viewport Stage (4:3 / 248×186 on desktop, 320×240 internal canvas)
+   -------------------------------------------------------------------------- */
+.motion-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background-color: #070913;
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(0, 240, 255, 0.12) 0%, transparent 68%),
+    linear-gradient(rgba(0, 240, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 20px 20px, 20px 20px;
+  border-top: 1px solid rgba(0, 240, 255, 0.26);
+  transition: height 0.2s ease, opacity 0.2s ease;
+}
+
+/* Minimized Compact Mode: collapses visual stage height while keeping <video>
+   alive at 1×1px so WebRTC / MediaPipe frame callbacks never stall! */
+.motion-radar-pod[data-minimized="true"] {
+  width: 228px;
+}
+
+.motion-radar-pod[data-minimized="true"] .motion-stage {
+  aspect-ratio: auto;
+  height: 0;
+  border-top-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Mirrored webcam video feed */
+#motion-cam-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: contrast(1.08) saturate(1.12) brightness(0.92);
+  background: transparent;
+}
+
+/* 1:1 Unflipped Canvas Overlay (gesture_controller.js mirrors X = 1 - rawX,
+   so canvas MUST NOT have scaleX(-1) — text & skeleton tags stay upright!) */
+#motion-cam-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Subtle Arcade Scanline & Corner Reticle Frame */
+.motion-stage-reticle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 3px,
+    rgba(6, 10, 22, 0.18) 3px,
+    rgba(6, 10, 22, 0.18) 4px
+  );
+  box-shadow: inset 0 0 24px rgba(5, 7, 16, 0.65);
+}
+
+/* --------------------------------------------------------------------------
+   4-Edge Neon Directional Chevrons (--meter: 0..1 + .is-flashing burst)
+   -------------------------------------------------------------------------- */
+.motion-chevrons {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.motion-chevron {
+  --meter: 0;
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 8px;
+  font-family: var(--font-hud-num, "Chakra Petch", sans-serif);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: rgba(255, 249, 242, calc(0.54 + var(--meter) * 0.46));
+  background: rgba(11, 13, 25, calc(0.62 + var(--meter) * 0.28));
+  border: 1px solid rgba(0, 240, 255, calc(0.24 + var(--meter) * 0.72));
+  box-shadow: 0 0 calc(var(--meter) * 16px) rgba(0, 240, 255, calc(var(--meter) * 0.75));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  transition: opacity 0.08s linear, transform 0.1s ease;
+}
+
+.motion-chevron[data-dir="up"] {
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%) skewX(-10deg);
+  border-top: 2px solid rgba(0, 245, 160, calc(0.45 + var(--meter) * 0.55));
+}
+
+.motion-chevron[data-dir="down"] {
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%) skewX(-10deg);
+  border-bottom: 2px solid rgba(255, 184, 0, calc(0.45 + var(--meter) * 0.55));
+}
+
+.motion-chevron[data-dir="left"] {
+  left: 5px;
+  top: 50%;
+  transform: translateY(-50%) skewX(-8deg);
+  padding: 3px 6px;
+  border-left: 2.5px solid rgba(0, 240, 255, calc(0.45 + var(--meter) * 0.55));
+}
+
+.motion-chevron[data-dir="right"] {
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%) skewX(-8deg);
+  padding: 3px 6px;
+  border-right: 2.5px solid rgba(255, 46, 147, calc(0.45 + var(--meter) * 0.55));
+}
+
+.motion-chevron[data-engaged="true"] {
+  color: #ffffff;
+}
+
+/* Intense Neon Burst when flashDirection(dir) fires! */
+.motion-chevron.is-flashing {
+  color: #0b0d19;
+  background: linear-gradient(115deg, #00f0ff 0%, #fff6b3 55%, #ff2e93 100%);
+  border-color: #ffffff;
+  text-shadow: none;
+  box-shadow:
+    0 0 18px rgba(0, 240, 255, 0.95),
+    0 0 32px rgba(255, 46, 147, 0.8);
+  animation: chevronBurstFlash 0.38s var(--ease-punch, cubic-bezier(0.22, 1.4, 0.36, 1));
+}
+
+@keyframes chevronBurstFlash {
+  0% {
+    filter: brightness(1.5);
+  }
+  35% {
+    filter: brightness(1.2);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Center Holographic Action Callout Pop (#motion-action-pop, 380ms punch)
+   -------------------------------------------------------------------------- */
+.motion-action-pop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  pointer-events: none;
+  padding: 5px 14px;
+  transform: translate(-50%, -50%) skewX(-12deg);
+  background: linear-gradient(
+    118deg,
+    rgba(11, 13, 25, 0.92) 0%,
+    rgba(22, 18, 48, 0.88) 100%
+  );
+  border-left: 3.5px solid var(--vc-miami-cyan, #00f0ff);
+  border-right: 2px solid var(--vc-neon-pink, #ff2e93);
+  font-family: var(--font-display, "Russo One", "Smiley Sans", sans-serif);
+  font-size: 0.92rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 var(--vc-asphalt-deep, #0b0d19),
+    0 0 12px rgba(0, 240, 255, 0.75);
+  box-shadow:
+    3px 3px 0 var(--vc-miami-cyan, #00f0ff),
+    0 8px 22px rgba(5, 7, 16, 0.72),
+    0 0 22px rgba(0, 240, 255, 0.45);
+}
+
+.motion-action-pop[data-dir="up"] {
+  border-left-color: var(--vc-ocean-teal, #00f5a0);
+  box-shadow:
+    3px 3px 0 var(--vc-ocean-teal, #00f5a0),
+    0 0 24px rgba(0, 245, 160, 0.55);
+}
+
+.motion-action-pop[data-dir="down"] {
+  border-left-color: var(--vc-sunset-gold, #ffb800);
+  box-shadow:
+    3px 3px 0 var(--vc-sunset-gold, #ffb800),
+    0 0 24px rgba(255, 184, 0, 0.55);
+}
+
+.motion-action-pop[data-dir="right"] {
+  border-left-color: var(--vc-neon-pink, #ff2e93);
+  box-shadow:
+    3px 3px 0 var(--vc-neon-pink, #ff2e93),
+    0 0 24px rgba(255, 46, 147, 0.55);
+}
+
+.motion-action-pop.is-popping {
+  animation: actionStampPunch 0.38s var(--ease-punch, cubic-bezier(0.22, 1.4, 0.36, 1)) forwards;
+}
+
+@keyframes actionStampPunch {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) skewX(-12deg) scale(0.68);
+  }
+  26% {
+    opacity: 1;
+    transform: translate(-50%, -50%) skewX(-12deg) scale(1.1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -50%) skewX(-12deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56%) skewX(-12deg) scale(0.96);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Error / Permission Recovery Overlay (#motion-error-panel)
+   -------------------------------------------------------------------------- */
+.motion-error-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  text-align: center;
+  background: linear-gradient(
+    155deg,
+    rgba(16, 10, 22, 0.94) 0%,
+    rgba(11, 13, 25, 0.96) 100%
+  );
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.motion-error-icon {
+  width: 26px;
+  height: 26px;
+  color: var(--vc-danger-red, #ff2a4b);
+  filter: drop-shadow(0 0 10px rgba(255, 42, 75, 0.55));
+}
+
+.motion-error-msg {
+  font-family: var(--font-ui, "Chakra Petch", sans-serif);
+  font-size: 0.72rem;
+  line-height: 1.42;
+  color: #ffdce2;
+  max-width: 216px;
+}
+
+.motion-retry-btn {
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 5px 15px;
+  border: none;
+  transform: skewX(-10deg);
+  background: var(--grad-vice-cta, linear-gradient(112deg, #ff2e93 0%, #ff5c4d 48%, #ffb800 100%));
+  color: var(--vc-text-primary, #fff9f2);
+  font-family: var(--font-display, "Russo One", "Smiley Sans", sans-serif);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  box-shadow:
+    3px 3px 0 var(--vc-miami-cyan, #00f0ff),
+    0 6px 16px rgba(255, 46, 147, 0.45);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.motion-retry-btn > span {
+  display: inline-block;
+  transform: skewX(10deg);
+}
+
+.motion-retry-btn:hover {
+  transform: skewX(-10deg) translate(1px, -2px);
+  filter: brightness(1.08);
+}
+
+.motion-retry-btn:active {
+  transform: skewX(-10deg) translate(2px, 1px);
+}
+
+/* --------------------------------------------------------------------------
+   4. Responsive Breakpoints — Guaranteed Zero Overlap Across All Viewports
+   -------------------------------------------------------------------------- */
+@media (max-width: 1200px) and (min-width: 961px) {
+  /* Keep launch column compact beside 3-column .rules-strip on mid-width laptops */
+  .cover-cta-column:has(#cover-gesture-btn) {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .cover-gesture-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1140px) {
+  /* On Pause / GameOver screens narrower than 1140px, dock pod to top-right
+     so centered .gameover-poster (#restart-btn) & .pause-card (#resume-btn)
+     remain 100% unobstructed! */
+  .motion-radar-pod[data-screen="gameover"],
+  .motion-radar-pod[data-screen="paused"] {
+    left: auto;
+    bottom: auto;
+    top: max(14px, env(safe-area-inset-top));
+    right: 14px;
+    width: 196px;
+  }
+}
+
+@media (max-width: 860px) {
+  .motion-radar-pod {
+    width: 196px;
+    left: 14px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  /* Lift radar pod cleanly above #vehicle-hud nitro bar or #touch-hint pill when active on narrow screens */
+  #game-root:has(#touch-hint:not(.hidden)) .motion-radar-pod[data-screen="playing"] {
+    bottom: max(62px, calc(env(safe-area-inset-bottom) + 56px));
+  }
+
+  #game-root:has(#vehicle-hud:not(.hidden)) .motion-radar-pod[data-screen="playing"] {
+    bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
+  }
+
+  .motion-chevron {
+    font-size: 0.58rem;
+    padding: 1.5px 6px;
+  }
+
+  .motion-action-pop {
+    font-size: 0.8rem;
+    padding: 4px 10px;
+  }
+}
+
+@media (max-width: 680px) {
+  .cover-cta-column:has(#cover-gesture-btn) {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .cover-gesture-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 14px;
+  }
+
+  .motion-radar-pod {
+    width: 174px;
+    left: 10px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .motion-status-text {
+    font-size: 0.68rem;
+    letter-spacing: 0;
+  }
+
+  .motion-ctrl-btn {
+    width: 19px;
+    height: 18px;
+    font-size: 0.8rem;
+  }
+
+  .motion-radar-pod[data-screen="title"] {
+    top: max(12px, env(safe-area-inset-top));
+    right: 10px;
+    width: 176px;
+  }
+
+  .motion-radar-pod[data-minimized="true"] {
+    width: 176px;
+  }
+
+  .motion-telemetry-row-sub {
+    gap: 4px;
+  }
+
+  .motion-radar-callsign {
+    display: none;
+  }
+
+  .motion-sens-btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .motion-radar-pod {
+    width: 182px;
+    left: 12px;
+    bottom: 10px;
+  }
+
+  .motion-radar-pod[data-screen="title"] {
+    top: 10px;
+    right: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-gesture-btn[data-active="true"],
+  .motion-radar-pod,
+  .motion-radar-pod[data-status="loading"] .motion-status-dot,
+  .motion-radar-pod[data-status="searching"] .motion-status-dot {
+    animation: none !important;
+  }
+}

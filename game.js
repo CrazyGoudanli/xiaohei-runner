@@ -16,6 +16,9 @@ import {
   computeTimeDrainRate,
 } from "./src/director.js";
 import { CameraRig } from "./src/camera_rig.js";
+import { GestureController } from "./src/gesture_controller.js";
+import { createGestureHud } from "./src/gesture_hud_dom.js";
+import { GestureSfx } from "./src/gesture_sfx.js";
 
 // ============================================================================
 // Core Tuning Constants
@@ -131,6 +134,56 @@ const cameraRig = new CameraRig(camera, { dirLight, autoBindMouse: true, lanes: 
 const vfx = createVfxSystem(scene, { camera });
 const sfx = new SfxEngine();
 const music = new MusicSequencer(() => sfx.getContext());
+const gestureHud = createGestureHud();
+const gestureSfx = new GestureSfx(
+  () => sfx.init(),
+  () => sfx.isMuted()
+);
+const touchHintEl = document.getElementById("touch-hint");
+
+function syncTouchHintCopy(motionEnabled) {
+  if (!touchHintEl) return;
+  touchHintEl.innerHTML = motionEnabled
+    ? '<span class="hint-slash">//</span> 体感已开启：上挥跳跃 · 下挥滑铲 · 左右挥手变道（键鼠/触屏同步可用）'
+    : '<span class="hint-slash">//</span> 左右滑屏变道 · 上滑跳跃 · 下滑滑铲翻滚';
+}
+
+const gesture = new GestureController({
+  hud: gestureHud,
+  gestureSfx,
+  onStatusChange: (st) => {
+    syncTouchHintCopy(Boolean(st && st.enabled));
+  },
+  onAction: (dir) => {
+    if (state.phase === "loading") return;
+
+    if (state.phase === "title" || state.phase === "gameover") {
+      if (dir === "up") {
+        startGame({ viaGesture: true });
+      }
+      return;
+    }
+
+    if (state.phase === "paused") {
+      if (dir === "up") {
+        ui.setPaused(false);
+      }
+      return;
+    }
+
+    if (state.phase !== "playing") return;
+
+    if (dir === "left") {
+      switchLane(-1);
+    } else if (dir === "right") {
+      switchLane(1);
+    } else if (dir === "up") {
+      jump();
+    } else if (dir === "down") {
+      rollOrFastDrop();
+    }
+  },
+});
 
 // ============================================================================
 // GLB Model Registry & Normalized Spawner
@@ -522,7 +575,7 @@ function endVehicleDash() {
   playBaseAnim("Run", 0.14);
 }
 
-function startGame() {
+function startGame({ viaGesture = false } = {}) {
   if (state.phase === "loading") return;
 
   sfx.init();
@@ -534,6 +587,7 @@ function startGame() {
   if (world) world.reset(0);
 
   state.phase = "playing";
+  gestureHud.setScreenPhase("playing");
   state.lane = 1;
   state.x = 0;
   state.y = 0;
@@ -585,13 +639,20 @@ function startGame() {
   cameraRig.setMode("playing");
   playBaseAnim("Run", 0.12);
 
+  syncTouchHintCopy(gesture.getState().enabled);
   ui.startGameplay({ bestDistance });
   syncHud();
-  ui.showToast("⚡ 小黑海滨公路点火狂飙！吃美食续时间！", "biome");
+  ui.showToast(
+    viaGesture
+      ? "⚡ 隔空上挥点火成功！四向挥手操控小黑狂飙！"
+      : "⚡ 小黑海滨公路点火狂飙！吃美食续时间！",
+    viaGesture ? "vehicle" : "biome"
+  );
 }
 
 function triggerGameOver() {
   state.phase = "gameover";
+  gestureHud.setScreenPhase("gameover");
   endVehicleDash();
   sfx.stopEngine();
   music.stop();
@@ -629,9 +690,11 @@ function handleToggleMute() {
 function handlePauseChange(isPaused) {
   if (isPaused && state.phase === "playing") {
     state.phase = "paused";
+    gestureHud.setScreenPhase("paused");
     sfx.stopEngine();
   } else if (!isPaused && state.phase === "paused") {
     state.phase = "playing";
+    gestureHud.setScreenPhase("playing");
   }
 }
 
@@ -648,6 +711,18 @@ ui.bind({
 window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
+
+  if (k === "c" && !e.metaKey && !e.ctrlKey && !e.altKey && state.phase !== "loading") {
+    e.preventDefault();
+    void gesture.toggle();
+    return;
+  }
+
+  if (k === "m" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    handleToggleMute();
+    return;
+  }
 
   if ((state.phase === "title" || state.phase === "gameover") && (k === " " || k === "enter")) {
     e.preventDefault();
@@ -1116,6 +1191,7 @@ async function boot() {
   syncAtmosphereLights(0.016, 0, 0, 0);
 
   state.phase = "title";
+  gestureHud.setScreenPhase("title");
   cameraRig.setMode("title", { force: true });
   ui.showScreen("start");
   ui.updateHud({ bestDistance });
@@ -1180,6 +1256,7 @@ window.render_game_to_text = () =>
     obstaclesHit: state.obstaclesHit,
     obstaclesSmashed: state.obstaclesSmashed,
     nearMisses: state.nearMisses,
+    motionMode: gesture.getState(),
     nearbyEntities: director.entities
       .filter((e) => e.z > -38 && e.z < 5)
       .slice(0, 8)
@@ -1197,6 +1274,8 @@ window.__GAME__ = {
   cameraRig,
   atmosphere,
   vfx,
+  gesture,
+  gestureHud,
   startGame,
   switchLane,
   jump,

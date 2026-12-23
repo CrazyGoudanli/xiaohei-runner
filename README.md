@@ -20,14 +20,19 @@
    - Web Audio 高精度 Lookahead 调度器 + 1.6s 立体声卷积混响 + 乒乓延迟，实时演绎五轨迈阿密日落 Synthwave 动态变速配乐；搭配哈雷 45° V-Twin 双缸与十字曲轴 V8 涡轮泄压随速引擎声浪。
 5. **本地开源竞速字体与 GTA 斜切霓虹 UI**：
    - 内嵌开源简体中文斜体黑体 **得意黑 (Smiley Sans)** + `Russo One` + `Chakra Petch` + `Teko`，非对称杂志封面布局、五格反应堆倒计时、六档变色数字时速表与海报级战绩结算页。
+6. **纯网页端摄像头手部体感操控（MediaPipe HandLandmarker）**：
+   - 本地化集成 Google `@mediapipe/tasks-vision` WebAssembly + WebGL GPU 加速单手 **21 点 3D 骨骼实时追踪**（按需懒加载，视频流 100% 本地显卡内存运算不上传）。
+   - **四向瞬时脉冲挥手 + 原点感知防回手误触锁**：手掌向上挥跳跃、向下挥滑铲/急坠、向左/向右挥变道，收手回中绝不反向误触；支持封面/结算页**隔空上挥点火开跑**及三档灵敏度切换（`标准 / 高敏 / 防误触`）。
 
 ## 操作方式
 
-- **电脑端**：`A / D` 或 `← / →` 变道 · `W / ↑ / 空格` 跳跃 · `S / ↓` 贴地滑铲 / 空中快速俯冲 · `P / Esc` 暂停
+- **体感操控**：点击封面「体感操控」或按 `C` 键开启摄像头 → **向上挥手** 跳跃（封面/结算页隔空开局）· **向下挥手** 滑铲/急坠 · **向左/向右挥手** 变道
+- **电脑端**：`A / D` 或 `← / →` 变道 · `W / ↑ / 空格` 跳跃 · `S / ↓` 贴地滑铲 / 空中快速俯冲 · `C` 开关体感 · `M` 静音 · `P / Esc` 暂停
 - **手机端**：屏幕左右滑动变道 · 上滑跳跃 · 下滑贴地滑铲
 
 ## 开源资产与字体致谢 (Credits)
 
 - **3D 场景、载具、食物与动物模型**：[Kenney.nl](https://kenney.nl/) (CC0 1.0)、[KayKit](https://kaylousberg.itch.io/) (CC0 1.0)、[Quaternius](https://quaternius.com/) (CC0 1.0)、CodePawl 3D Atlas (CC0 1.0) 及 Open Low-Poly Pet Models。
+- **手部体感视觉识别**：[Google AI Edge MediaPipe (`@mediapipe/tasks-vision`)](https://github.com/google-ai-edge/mediapipe) (Apache-2.0 License)。
 - **开源字体**：[得意黑 Smiley Sans](https://github.com/atelier-anchor/smiley-sans) (OFL-1.1)、`Russo One` / `Chakra Petch` / `Teko` (OFL-1.1)。
 - **渲染引擎**：[Three.js r170](https://threejs.org/) (MIT License)。
